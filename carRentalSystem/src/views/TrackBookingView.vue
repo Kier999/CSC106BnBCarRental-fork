@@ -28,7 +28,7 @@ const nextStep = computed(() => {
 
   if (status === 'Confirmed') return {
     type: 'success', title: 'Booking confirmed',
-    text: 'Your booking and downpayment have been verified. For a real rental, the remaining balance would be paid at pickup.',
+    text: 'Your request and sample downpayment receipt have been verified. Contact BnB directly to arrange a real rental.',
   }
   if (status === 'Rejected') return {
     type: 'error', title: 'Booking not approved',
@@ -69,7 +69,7 @@ const nextStep = computed(() => {
     }
     return {
       type: 'warning', title: 'Booking approved — payment not yet available',
-      text: 'Check this page again or contact BnB if you cannot access the payment option. Do not send money outside the demo.',
+      text: 'Check this page again if the payment option is unavailable. No actual payment is required here.',
     }
   }
   return {
@@ -207,7 +207,7 @@ function formatDeadline(value) {
             </dl>
             <PriceBreakdown v-if="payment?.pricing_snapshot" :quote="payment.pricing_snapshot" compact />
             <v-alert v-if="payment && !payment.pricing_snapshot" type="info" variant="tonal" class="mt-4">
-              Legacy demo booking: the original saved rental rate is preserved.
+              This older booking retains its original saved rental rate.
             </v-alert>
             <v-alert v-if="licenseError" type="error" variant="tonal" class="mt-4">{{ licenseError }}</v-alert>
             <div v-if="canUploadLicense" class="booking-actions">

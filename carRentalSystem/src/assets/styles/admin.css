@@ -248,17 +248,6 @@
   font-weight: 700;
 }
 
-.demo-notice {
-  margin: 18px 0 16px;
-  padding: 14px 16px;
-  border: 1px solid var(--color-border);
-  border-radius: 10px;
-  background: var(--color-surface);
-  color: var(--color-muted);
-  font-size: 0.87rem;
-  line-height: 1.6;
-}
-
 .section-nav {
   display: flex;
   align-items: stretch;

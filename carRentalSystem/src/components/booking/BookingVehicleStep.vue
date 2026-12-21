@@ -33,7 +33,7 @@ function selectVehicle(vehicleId) {
 <template>
   <section aria-labelledby="vehicles-heading">
     <h2 id="vehicles-heading" ref="heading" tabindex="-1">Choose a vehicle</h2>
-    <p class="availability-note">Demo vehicles available for your selected rental dates. Rates shown are city-drive starting prices. Select destinations in the next step for the full rental price.</p>
+    <p class="availability-note">Choose a model for your selected rental dates. Listed availability is for the system preview. Select your destinations in the next step for the full rental price.</p>
 
     <div class="vehicle-step-actions">
       <v-btn color="primary" variant="outlined" @click="emit('back')">Back to dates</v-btn>

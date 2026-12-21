@@ -30,7 +30,7 @@ const unavailableReason = computed(() => {
   if (context.value.payment_status === 'Submitted') return 'Your receipt is awaiting administrator verification. Do not submit another receipt. Check booking tracking later for confirmation.'
   if (context.value.payment_status === 'Verified' || context.value.booking_status === 'Confirmed') return 'This booking has a verified downpayment.'
   if (context.value.booking_status === 'Expired') return 'The payment deadline has expired.'
-  if (context.value.booking_status === 'Pending') return 'Wait for the administrator to verify your license and approve the booking before submitting a demo downpayment receipt.'
+  if (context.value.booking_status === 'Pending') return 'Wait for the administrator to verify your license and approve the booking before submitting a sample downpayment receipt.'
   if (context.value.booking_status !== 'Approved') return 'This booking is not approved for payment. Check your booking status for the next action.'
   if (context.value.rental_total == null) return 'This booking has no saved rental price. Ask the administrator before paying.'
   return 'This booking is not eligible for payment submission.'
@@ -194,7 +194,7 @@ onMounted(() => {
                 <div><dt>Vehicle</dt><dd>{{ context.vehicle_name }}</dd></div>
                 <div><dt>Booking status</dt><dd>{{ context.booking_status }}</dd></div>
                 <div><dt>Payment status</dt><dd><v-chip size="small" color="primary" variant="tonal">{{ context.payment_status || 'Not submitted' }}</v-chip></dd></div>
-                <div v-if="!context.pricing_snapshot"><dt>Original demo daily rate</dt><dd>{{ context.rental_rate == null ? '—' : formatRate(context.rental_rate) }}</dd></div>
+                <div v-if="!context.pricing_snapshot"><dt>Original daily rate</dt><dd>{{ context.rental_rate == null ? '—' : formatRate(context.rental_rate) }}</dd></div>
                 <div><dt>Rental total</dt><dd>{{ context.rental_total == null ? '—' : formatRate(context.rental_total) }}</dd></div>
                 <div><dt>Deadline</dt><dd>{{ paymentDeadlineLabel(context.payment_deadline) }}</dd></div>
               </dl>
@@ -202,7 +202,7 @@ onMounted(() => {
 
             <PriceBreakdown v-if="context.pricing_snapshot" :quote="context.pricing_snapshot" compact />
             <v-alert v-else type="info" variant="tonal" class="mt-4">
-              Legacy demo booking. This request predates destination-based pricing.
+              This booking predates destination-based pricing.
             </v-alert>
             <v-alert v-if="unavailableReason" type="info" title="What happens next" variant="tonal" class="mt-4">
               {{ unavailableReason }}
@@ -210,17 +210,15 @@ onMounted(() => {
 
             <template v-if="canPay">
               <section class="payment-instructions mt-5">
-                <h2>Pay with GCash</h2>
+                <h2>GCash payment verification</h2>
                 <v-alert type="warning" variant="tonal" class="mb-4">
-                  Test version — do not transfer real money or upload actual payment receipts.
-                  The business must confirm its receiving account and receipt retention policy before launch.
+                  Submit a fictional receipt only. Actual GCash transfers are not enabled. Do not send real money or upload real receipts.
                 </v-alert>
-                <div class="qr-placeholder">Live payment QR is disabled in the academic demo.</div>
                 <ol class="payment-steps">
                   <li v-if="context.pricing_snapshot">For testing, use the required downpayment shown above.</li>
-                  <li v-else>For this legacy demo booking, enter a fictional payment amount.</li>
+                  <li v-else>For this older booking, enter a fictional payment amount.</li>
                   <li>Enter a fictional transaction reference and upload a sample receipt image.</li>
-                  <li v-if="context.pricing_snapshot">Wait for administrator verification. The remaining balance is due at vehicle pickup.</li>
+                  <li v-if="context.pricing_snapshot">Wait for administrator verification. In a live rental, the remaining balance is due at pickup.</li>
                   <li v-else>Wait for administrator verification.</li>
                 </ol>
               </section>
@@ -266,21 +264,6 @@ onMounted(() => {
   border-top: 1px solid var(--color-border);
   padding-top: 20px;
   margin-top: 20px;
-}
-
-.qr-placeholder, .qr-card {
-  border: 1px dashed var(--color-border);
-  border-radius: 10px;
-  padding: 20px;
-  text-align: center;
-  color: var(--color-muted);
-}
-
-.qr-card img {
-  display: block;
-  max-width: 240px;
-  width: 100%;
-  margin: auto;
 }
 
 .payment-steps {

@@ -69,8 +69,7 @@ async function continueToReview() {
       @update:model-value="errors.phone = ''"
     />
     <p class="privacy-note booking-field-full">
-      Your contact information is used to process your booking. After submission, the license upload page will be available.
-      Use fictional sample documents only during testing.
+      Enter fictional contact details only. After submission, you can upload a sample license for review.
     </p>
     <div class="booking-actions booking-field-full">
       <v-btn variant="text" @click="emit('back')">Back</v-btn>

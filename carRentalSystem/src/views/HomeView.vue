@@ -98,7 +98,7 @@ onMounted(loadVehicles)
         <div class="hero-copy">
           <h1 id="hero-heading">Drive with <span>confidence.</span></h1>
           <p class="intro">
-            Rent a vehicle for your next trip from Butuan City. Explore the fleet, destination rates, and rental options.
+            Explore vehicles, destination rates, and rental options from Butuan City.
           </p>
           <div class="actions">
             <v-btn class="action-button" color="primary" size="large" variant="flat"
@@ -110,7 +110,7 @@ onMounted(loadVehicles)
               Track my booking
             </v-btn>
           </div>
-          <p class="trust-note">Already booked? Keep your booking reference and passcode handy.</p>
+          <p class="trust-note">Online booking is a school project preview. Contact BnB directly for actual rentals.</p>
         </div>
 
         <figure class="vehicle-card">
@@ -122,8 +122,8 @@ onMounted(loadVehicles)
       <section class="fleet-section" aria-labelledby="fleet-heading">
         <div class="section-heading">
           <div>
-            <h2 id="fleet-heading">Demo vehicle listings</h2>
-            <p class="fleet-note">Explore client-listed models using one demo unit per model. Photos are examples, and actual stock is not yet confirmed. Filter the fleet or check rental dates.</p>
+            <h2 id="fleet-heading">Our vehicle listings</h2>
+            <p class="fleet-note">Explore the listed vehicle models and photos. Actual vehicle stock and availability must be confirmed by BnB.</p>
           </div>
           <v-btn color="primary" variant="text" :to="{ name: 'book-rental' }">
             Check rental dates
@@ -205,7 +205,7 @@ onMounted(loadVehicles)
             </article>
           </div>
         </div>
-        <p class="fleet-note">*City-drive base rates apply to the updated demo fleet. Select your daily destinations in booking for the complete price, including discounts, carwash and downpayment.</p>
+        <p class="fleet-note">*Select your daily destinations in booking for the full price, including discounts, carwash and required downpayment.</p>
       </section>
 
       <v-dialog v-model="galleryOpen" max-width="820" aria-label="Vehicle photo gallery">
@@ -262,11 +262,11 @@ onMounted(loadVehicles)
           </li>
           <li>
             <h3>2. Verify your license</h3>
-            <p>Use booking tracking to submit your license for administrator review before approval.</p>
+            <p>Submit a sample license for administrator review before approval.</p>
           </li>
           <li>
             <h3>3. Confirm your booking</h3>
-            <p>Once approved, submit your GCash downpayment proof within the payment deadline. Wait for manual verification.</p>
+            <p>Once approved, submit a sample downpayment receipt before the deadline and wait for verification.</p>
           </li>
         </ol>
       </section>
@@ -285,7 +285,7 @@ onMounted(loadVehicles)
       </section>
 
       <footer class="site-footer">
-        <span class="footer-brand">BnB Car Rental Services · Academic demo</span>
+        <span class="footer-brand">BnB Car Rental Services</span>
         <nav aria-label="Footer navigation">
           <RouterLink class="nav-link" :to="{ name: 'track-booking' }">Track booking</RouterLink>
           <RouterLink class="nav-link" :to="{ name: 'admin-login' }">Admin login</RouterLink>

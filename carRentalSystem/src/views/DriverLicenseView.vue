@@ -161,7 +161,7 @@ onMounted(() => {
             <form v-if="canUpload" class="booking-form mt-4" @submit.prevent="uploadLicense">
               <h2>Upload license image</h2>
               <v-alert class="booking-field-full mb-3" type="warning" variant="tonal">
-                Test version — use a fictional sample image marked SAMPLE, without real license numbers, names, photos, or other personal details.
+                Use only a fictional license image marked SAMPLE. Do not upload real identification or personal information.
               </v-alert>
               <div class="license-field booking-field-full">
                 <label for="driver-license-proof">Driver's license image</label>

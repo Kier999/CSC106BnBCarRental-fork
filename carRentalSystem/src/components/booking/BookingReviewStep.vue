@@ -41,7 +41,7 @@ watch(() => props.credentials, async (credentials) => {
   <section aria-labelledby="finalization-heading">
     <h2 id="finalization-heading" ref="heading" tabindex="-1">Finalization</h2>
     <v-alert v-if="credentials" type="success" variant="tonal" title="Booking request received — Pending" class="my-4" role="status">
-      Your request is not yet confirmed. Upload your sample driver's license, then wait for the administrator to verify it and approve your booking. Check your booking status using your reference and passcode. Do not submit a payment before approval.
+      Your request is pending. Upload a sample driver's license, then wait for administrator verification and approval. Track the request with your reference and passcode.
     </v-alert>
     <p v-if="!credentials" class="review-intro">Review your details before sending the request.</p>
 
@@ -72,7 +72,7 @@ watch(() => props.credentials, async (credentials) => {
       <PriceBreakdown v-if="quote" :quote="quote" />
     </template>
     <template v-else>
-      <p class="privacy-note">After submitting, upload a sample driver's license and wait for administrator approval. Your rental is confirmed only after the downpayment receipt has been verified. Academic demo only: do not make real payments.</p>
+      <p class="privacy-note">This request is for system testing, not a real reservation. Upload a sample license after submission, wait for approval, then submit a sample downpayment receipt.</p>
       <v-alert v-if="error" type="error" variant="tonal" class="my-4">{{ error }}</v-alert>
       <div class="booking-actions">
         <v-btn variant="text" :disabled="submitting" @click="emit('back')">Back</v-btn>

@@ -663,7 +663,7 @@ async function reviewLicense(action) {
                       <summary>{{ formatRate(booking.pricingSnapshot.rental_total) }}</summary>
                       <PriceBreakdown :quote="booking.pricingSnapshot" compact />
                     </details>
-                    <small v-else>Legacy demo</small>
+                    <small v-else>Original pricing</small>
                   </td>
                   <td role="cell" data-label="Status">
                     <span
