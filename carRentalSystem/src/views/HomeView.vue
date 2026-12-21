@@ -123,7 +123,7 @@ onMounted(loadVehicles)
           <VehicleFilters v-model="filters" :vehicles="vehicles" :count="visibleVehicles.length" />
           <div v-if="!visibleVehicles.length" class="empty-state">
             <h3>No matching vehicles</h3>
-            <p>Try another name, type, or higher budget.</p>
+            <p>Try another name, daily rate, vehicle type, or higher budget.</p>
             <v-btn color="primary" variant="outlined" @click="resetFilters">Show all vehicles</v-btn>
           </div>
           <div v-else class="fleet-grid">

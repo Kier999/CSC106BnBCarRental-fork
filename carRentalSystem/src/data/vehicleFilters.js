@@ -19,6 +19,9 @@ export function cityEstimate(vehicle, days) {
 
 export function filterVehicles(vehicles, filters, days = 0) {
   const term = filters.search.trim().toLowerCase()
+  // A numeric search is a partial match on the base rate, not a budget limit.
+  const rateTerm = term.replace(/[₱,\s]/g, '')
+  const isRateSearch = /^\d+(?:\.\d*)?$/.test(rateTerm)
   const budgetText = String(filters.budget ?? '').trim()
   const budget = Number(budgetText)
   const useTotal = days > 0 && filters.basis === 'total'
@@ -26,7 +29,10 @@ export function filterVehicles(vehicles, filters, days = 0) {
   const compareName = (a, b) => String(a.name).localeCompare(String(b.name))
   return vehicles.filter(vehicle => {
     if (filters.type && vehicle.type !== filters.type) return false
-    if (term && !String(vehicle.name ?? '').toLowerCase().includes(term)) return false
+    const nameMatches = String(vehicle.name ?? '').toLowerCase().includes(term)
+    const dailyRate = Number(vehicle.dailyRate)
+    const rateMatches = isRateSearch && Number.isFinite(dailyRate) && String(dailyRate).includes(rateTerm)
+    if (term && !nameMatches && !rateMatches) return false
     if (budgetText) {
       const value = price(vehicle)
       if (!Number.isFinite(budget) || budget < 0 || value === null || !Number.isFinite(value) || value > budget) return false

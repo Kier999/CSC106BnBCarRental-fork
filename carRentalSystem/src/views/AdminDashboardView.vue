@@ -7,6 +7,7 @@ import { requireSupabase } from '../supabase'
 import PriceBreakdown from '../components/booking/PriceBreakdown.vue'
 import AdminRecordFilters from '../components/fleet/AdminRecordFilters.vue'
 import { formatDate, formatRate } from '../services/rentals'
+import { formatBookingTimestamp } from '../data/bookingTime'
 
 const router = useRouter()
 const signingOut = ref(false)
@@ -96,7 +97,7 @@ const paymentStatuses = computed(() => statuses(payments.value, ['Submitted', 'V
 const documentStatuses = computed(() => statuses(licenses.value, ['Submitted', 'Verified', 'Rejected']))
 const visibleBookings = computed(() => bookings.value.filter(row =>
   (!bookingFilter.value || row.status === bookingFilter.value) &&
-  matchesSearch(bookingSearch.value, row.id, row.reference, row.customer, row.vehicle, row.dates, row.status)))
+  matchesSearch(bookingSearch.value, row.id, row.reference, row.customer, row.vehicle, row.dates, row.status, formatBookingTimestamp(row.requestedAt))))
 const visibleFleet = computed(() => vehicles.value.filter(row =>
   (!fleetFilter.value || fleetFilter.value === (row.isActive ? 'Active' : 'Inactive')) &&
   matchesSearch(fleetSearch.value, row.id, row.name, row.type, row.description, row.dailyRate)))
@@ -175,7 +176,7 @@ async function loadBookings() {
   loadingBookings.value = true
   bookingError.value = ''
   try {
-    const { data, error } = await requireSupabase().rpc('get_admin_bookings_priced')
+    const { data, error } = await requireSupabase().rpc('get_admin_bookings_with_timestamp')
     if (error) throw error
     bookings.value = (data ?? []).map((row) => ({
       id: row.booking_id,
@@ -186,6 +187,7 @@ async function loadBookings() {
       status: row.booking_status,
       paymentDeadline: row.payment_deadline,
       pricingSnapshot: row.pricing_snapshot,
+      requestedAt: row.created_at,
     }))
   } catch (error) {
     bookings.value = []
@@ -692,7 +694,10 @@ async function reviewLicense(action) {
               </thead>
               <tbody role="rowgroup">
                 <tr role="row" v-for="booking in visibleBookings" :key="booking.id">
-                  <td role="cell" data-label="Request" class="booking-reference">{{ booking.reference }}</td>
+                  <td role="cell" data-label="Request" class="booking-reference">
+                    {{ booking.reference }}
+                    <small class="d-block payment-secondary mt-1">Requested: {{ formatBookingTimestamp(booking.requestedAt) }}</small>
+                  </td>
                   <td role="cell" data-label="Customer">{{ booking.customer }}</td>
                   <td role="cell" data-label="Vehicle">{{ booking.vehicle }}</td>
                   <td role="cell" data-label="Dates">{{ booking.dates }}</td>

@@ -86,7 +86,7 @@ export async function requestBooking(vehicleId, pickup, returnDate, renter, dest
 }
 
 export async function trackBooking(reference, passcode) {
-  const { data, error } = await requireSupabase().rpc('track_booking', {
+  const { data, error } = await requireSupabase().rpc('track_booking_with_timestamp', {
     p_reference: reference.trim().toUpperCase(),
     p_passcode: passcode.trim(),
   })

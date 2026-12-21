@@ -21,7 +21,7 @@ function update(key, value) {
     <div class="filter-grid">
       <label class="filter-field">
         <span>Search vehicles</span>
-        <input :value="filters.search" type="search" placeholder="Vehicle name" @input="update('search', $event.target.value)" />
+        <input :value="filters.search" type="search" placeholder="Vehicle name or daily rate" @input="update('search', $event.target.value)" />
       </label>
       <label class="filter-field">
         <span>Vehicle type</span>

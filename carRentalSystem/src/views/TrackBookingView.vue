@@ -4,6 +4,7 @@ import { computed, ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import PriceBreakdown from '../components/booking/PriceBreakdown.vue'
 import { trackBooking, formatDate, formatRate } from '../services/rentals'
+import { formatBookingTimestamp } from '../data/bookingTime'
 import { canSubmitPayment, getPaymentContext, preparePaymentNavigation } from '../services/payments'
 import { canSubmitLicense, getDriverLicenseContext, prepareLicenseNavigation } from '../services/licenses'
 
@@ -215,6 +216,7 @@ function formatDeadline(value) {
 
             <dl class="review-details">
               <div><dt>Reference</dt><dd>{{ result.booking_reference }}</dd></div>
+              <div><dt>Requested on</dt><dd>{{ formatBookingTimestamp(result.created_at) }}</dd></div>
               <div><dt>Vehicle</dt><dd>{{ result.vehicle_name }}</dd></div>
               <div><dt>Pickup</dt><dd>{{ formatDate(result.start_date) }}</dd></div>
               <div><dt>Return</dt><dd>{{ formatDate(result.end_date) }}</dd></div>
