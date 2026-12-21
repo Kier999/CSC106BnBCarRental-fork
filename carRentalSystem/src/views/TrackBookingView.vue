@@ -28,7 +28,7 @@ const nextStep = computed(() => {
 
   if (status === 'Confirmed') return {
     type: 'success', title: 'Booking confirmed',
-    text: 'Your request and sample downpayment receipt have been verified. Contact BnB directly to arrange a real rental.',
+    text: 'Your request and downpayment receipt have been verified. Contact BnB directly to arrange a real rental.',
   }
   if (status === 'Rejected') return {
     type: 'error', title: 'Booking not approved',
@@ -54,8 +54,8 @@ const nextStep = computed(() => {
     return {
       type: 'warning', title: documentStatus === 'Rejected' ? 'License review unsuccessful' : 'Driver’s license required',
       text: documentStatus === 'Rejected'
-        ? 'Resubmit a fictional sample license for administrator review. Your booking is still pending.'
-        : 'Upload a fictional sample license below so the administrator can review your request. Your booking is still pending.',
+        ? 'Resubmit the license document for administrator review. Your booking is still pending.'
+        : 'Upload your driver’s license document below so the administrator can review your request. Your booking is still pending.',
     }
   }
   if (status === 'Approved') {
@@ -65,7 +65,7 @@ const nextStep = computed(() => {
     }
     if (canPay.value) return {
       type: 'success', title: paymentStatus === 'Rejected' ? 'Booking approved — receipt needs resubmission' : 'Booking approved — downpayment required',
-      text: 'Use the payment option below to submit a fictional receipt within the displayed deadline. Your booking is confirmed only after the administrator verifies it. Do not send real money.',
+      text: 'Use Proceed to Payment below to submit the downpayment receipt within the displayed deadline. Your booking is confirmed only after the administrator verifies it. Do not send real money.',
     }
     return {
       type: 'warning', title: 'Booking approved — payment not yet available',
@@ -192,23 +192,6 @@ function formatDeadline(value) {
             <v-alert v-if="nextStep" :type="nextStep.type" :title="nextStep.title" variant="tonal" class="mt-3 mb-4">
               {{ nextStep.text }}
             </v-alert>
-            <dl class="review-details">
-              <div><dt>Reference</dt><dd>{{ result.booking_reference }}</dd></div>
-              <div><dt>Vehicle</dt><dd>{{ result.vehicle_name }}</dd></div>
-              <div><dt>Pickup</dt><dd>{{ formatDate(result.start_date) }}</dd></div>
-              <div><dt>Return</dt><dd>{{ formatDate(result.end_date) }}</dd></div>
-              <div><dt>Status</dt><dd><v-chip size="small" color="primary" variant="tonal">{{ payment?.booking_status ?? result.booking_status }}</v-chip></dd></div>
-              <div v-if="result.payment_deadline"><dt>Payment deadline</dt><dd>{{ formatDeadline(result.payment_deadline) }}</dd></div>
-              <div v-if="license"><dt>License status</dt><dd><v-chip size="small" color="primary" variant="tonal">{{ license.verification_status || 'Not submitted' }}</v-chip></dd></div>
-              <template v-if="payment">
-                <div><dt>Payment status</dt><dd><v-chip size="small" color="primary" variant="tonal">{{ payment.payment_status || 'Not submitted' }}</v-chip></dd></div>
-                <div v-if="payment.rental_total != null"><dt>Rental total</dt><dd>{{ formatRate(payment.rental_total) }}</dd></div>
-              </template>
-            </dl>
-            <PriceBreakdown v-if="payment?.pricing_snapshot" :quote="payment.pricing_snapshot" compact />
-            <v-alert v-if="payment && !payment.pricing_snapshot" type="info" variant="tonal" class="mt-4">
-              This older booking retains its original saved rental rate.
-            </v-alert>
             <v-alert v-if="licenseError" type="error" variant="tonal" class="mt-4">{{ licenseError }}</v-alert>
             <div v-if="canUploadLicense" class="booking-actions">
               <v-btn color="primary" size="large" :disabled="loading" @click="proceedToLicense">
@@ -229,6 +212,24 @@ function formatDeadline(value) {
                 Refresh booking status
               </v-btn>
             </div>
+
+            <dl class="review-details">
+              <div><dt>Reference</dt><dd>{{ result.booking_reference }}</dd></div>
+              <div><dt>Vehicle</dt><dd>{{ result.vehicle_name }}</dd></div>
+              <div><dt>Pickup</dt><dd>{{ formatDate(result.start_date) }}</dd></div>
+              <div><dt>Return</dt><dd>{{ formatDate(result.end_date) }}</dd></div>
+              <div><dt>Status</dt><dd><v-chip size="small" color="primary" variant="tonal">{{ payment?.booking_status ?? result.booking_status }}</v-chip></dd></div>
+              <div v-if="result.payment_deadline"><dt>Payment deadline</dt><dd>{{ formatDeadline(result.payment_deadline) }}</dd></div>
+              <div v-if="license"><dt>License status</dt><dd><v-chip size="small" color="primary" variant="tonal">{{ license.verification_status || 'Not submitted' }}</v-chip></dd></div>
+              <template v-if="payment">
+                <div><dt>Payment status</dt><dd><v-chip size="small" color="primary" variant="tonal">{{ payment.payment_status || 'Not submitted' }}</v-chip></dd></div>
+                <div v-if="payment.rental_total != null"><dt>Rental total</dt><dd>{{ formatRate(payment.rental_total) }}</dd></div>
+              </template>
+            </dl>
+            <PriceBreakdown v-if="payment?.pricing_snapshot" :quote="payment.pricing_snapshot" compact />
+            <v-alert v-if="payment && !payment.pricing_snapshot" type="info" variant="tonal" class="mt-4">
+              This older booking retains its original saved rental rate.
+            </v-alert>
           </section>
         </section>
       </div>

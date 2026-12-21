@@ -61,12 +61,17 @@ export async function submitGcashPayment({ reference, passcode, amount, transact
   body.append('proof', proof, proof.name)
 
   // The browser sets the multipart boundary. Only the publishable key is sent.
-  const response = await fetch(url.replace(/\/$/, '') + '/functions/v1/submit-gcash-payment', {
-    method: 'POST',
-    headers: { apikey: key },
-    credentials: 'omit',
-    body,
-  })
+  let response
+  try {
+    response = await fetch(url.replace(/\/$/, '') + '/functions/v1/submit-gcash-payment', {
+      method: 'POST',
+      headers: { apikey: key },
+      credentials: 'omit',
+      body,
+    })
+  } catch {
+    throw new Error('Unable to reach the payment upload service. Check your connection or contact BnB. Check payment status before retrying.')
+  }
   const result = await response.json().catch(() => null)
   if (!response.ok) {
     throw new Error(result?.error || result?.message || 'Unable to submit the receipt. Check booking status before retrying.')

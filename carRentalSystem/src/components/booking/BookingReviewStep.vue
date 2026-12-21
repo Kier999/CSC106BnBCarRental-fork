@@ -41,7 +41,7 @@ watch(() => props.credentials, async (credentials) => {
   <section aria-labelledby="finalization-heading">
     <h2 id="finalization-heading" ref="heading" tabindex="-1">Finalization</h2>
     <v-alert v-if="credentials" type="success" variant="tonal" title="Booking request received — Pending" class="my-4" role="status">
-      Your request is pending. Upload a sample driver's license, then wait for administrator verification and approval. Track the request with your reference and passcode.
+      Your request is pending, not confirmed. Upload your driver's license document first, then wait for administrator verification and booking approval.
     </v-alert>
     <p v-if="!credentials" class="review-intro">Review your details before sending the request.</p>
 
@@ -69,10 +69,15 @@ watch(() => props.credentials, async (credentials) => {
         <v-btn :to="{ name: 'track-booking' }" color="primary" variant="outlined">Track booking status</v-btn>
         <v-btn to="/" variant="text">Back to home</v-btn>
       </div>
+      <v-alert type="info" variant="tonal" title="What to do next" class="mb-4">
+        Upload your license using the button above. After the administrator verifies it and approves your booking,
+        return to Track booking with your saved reference and passcode. Submit the downpayment receipt within 48 hours of approval,
+        then wait for verification. Your request is confirmed only after the administrator verifies the receipt.
+      </v-alert>
       <PriceBreakdown v-if="quote" :quote="quote" />
     </template>
     <template v-else>
-      <p class="privacy-note">This request is for system testing, not a real reservation. Upload a sample license after submission, wait for approval, then submit a sample downpayment receipt.</p>
+      <p class="privacy-note">After requesting a booking, upload the driver's license document and wait for approval. Then submit the downpayment receipt through Track booking. This is a project preview; do not use real IDs or send money.</p>
       <v-alert v-if="error" type="error" variant="tonal" class="my-4">{{ error }}</v-alert>
       <div class="booking-actions">
         <v-btn variant="text" :disabled="submitting" @click="emit('back')">Back</v-btn>

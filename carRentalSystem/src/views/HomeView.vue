@@ -5,6 +5,8 @@ import { listVehicles, formatRate } from '../services/rentals'
 import { clientRates, destinations } from '../data/clientRates'
 import { vehiclePhotos } from '../data/fleetPhotos'
 import VehiclePhoto from '../components/fleet/VehiclePhoto.vue'
+import VehicleFilters from '../components/fleet/VehicleFilters.vue'
+import { defaultVehicleFilters, filterVehicles } from '../data/vehicleFilters'
 
 const logoUrl = import.meta.env.BASE_URL + 'brand/bnb-logo.webp'
 const heroUrl = import.meta.env.BASE_URL + 'brand/featured-pickup.jpg'
@@ -12,9 +14,7 @@ const heroUrl = import.meta.env.BASE_URL + 'brand/featured-pickup.jpg'
 const vehicles = ref([])
 const loading = ref(true)
 const error = ref('')
-const search = ref('')
-const vehicleType = ref('')
-const sortOrder = ref('name')
+const filters = ref(defaultVehicleFilters())
 const galleryOpen = ref(false)
 const galleryName = ref('')
 const galleryIndex = ref(0)
@@ -32,34 +32,9 @@ function changePhoto(step) {
   if (count) galleryIndex.value = (galleryIndex.value + step + count) % count
 }
 
-const vehicleTypes = computed(() =>
-  [...new Set(vehicles.value.map((vehicle) => vehicle.type).filter(Boolean))]
-    .sort((a, b) => a.localeCompare(b)),
-)
+const visibleVehicles = computed(() => filterVehicles(vehicles.value, filters.value))
 
-const visibleVehicles = computed(() => {
-  const term = search.value.trim().toLowerCase()
-  return vehicles.value
-    .filter((vehicle) =>
-      (!vehicleType.value || vehicle.type === vehicleType.value) &&
-      (!term || String(vehicle.name ?? '').toLowerCase().includes(term)),
-    )
-    .sort((a, b) => {
-      if (sortOrder.value === 'rate-asc') {
-        return a.dailyRate - b.dailyRate || a.name.localeCompare(b.name)
-      }
-      if (sortOrder.value === 'rate-desc') {
-        return b.dailyRate - a.dailyRate || a.name.localeCompare(b.name)
-      }
-      return a.name.localeCompare(b.name)
-    })
-})
-
-function resetFilters() {
-  search.value = ''
-  vehicleType.value = ''
-  sortOrder.value = 'name'
-}
+function resetFilters() { filters.value = defaultVehicleFilters() }
 
 async function loadVehicles() {
   loading.value = true
@@ -145,41 +120,10 @@ onMounted(loadVehicles)
           <v-btn color="primary" variant="outlined" @click="loadVehicles">Refresh vehicles</v-btn>
         </div>
         <div v-else>
-          <div class="fleet-controls" role="group" aria-label="Filter and sort vehicles">
-            <label class="fleet-field">
-              <span>Search vehicles</span>
-              <input v-model="search" type="search" placeholder="Vehicle name" />
-            </label>
-            <label class="fleet-field">
-              <span>Vehicle type</span>
-              <select v-model="vehicleType">
-                <option value="">All types</option>
-                <option v-for="type in vehicleTypes" :key="type" :value="type">{{ type }}</option>
-              </select>
-            </label>
-            <label class="fleet-field">
-              <span>Sort by</span>
-              <select v-model="sortOrder">
-                <option value="name">Name (A–Z)</option>
-                <option value="rate-asc">Base rate: low to high</option>
-                <option value="rate-desc">Base rate: high to low</option>
-              </select>
-            </label>
-          </div>
-          <div class="fleet-results">
-            <p role="status" aria-live="polite">
-              {{ visibleVehicles.length }} of {{ vehicles.length }} vehicles
-            </p>
-            <button
-              v-if="search || vehicleType || sortOrder !== 'name'"
-              type="button"
-              class="clear-filters"
-              @click="resetFilters"
-            >Clear filters</button>
-          </div>
+          <VehicleFilters v-model="filters" :vehicles="vehicles" :count="visibleVehicles.length" />
           <div v-if="!visibleVehicles.length" class="empty-state">
             <h3>No matching vehicles</h3>
-            <p>Try another name or vehicle type.</p>
+            <p>Try another name, type, or higher budget.</p>
             <v-btn color="primary" variant="outlined" @click="resetFilters">Show all vehicles</v-btn>
           </div>
           <div v-else class="fleet-grid">
@@ -262,11 +206,11 @@ onMounted(loadVehicles)
           </li>
           <li>
             <h3>2. Verify your license</h3>
-            <p>Submit a sample license for administrator review before approval.</p>
+            <p>Upload your driver's license document for administrator review before approval. Check your booking status to see when it is approved.</p>
           </li>
           <li>
             <h3>3. Confirm your booking</h3>
-            <p>Once approved, submit a sample downpayment receipt before the deadline and wait for verification.</p>
+            <p>Once approved, open Track booking to submit your downpayment receipt within 48 hours. Wait for administrator verification.</p>
           </li>
         </ol>
       </section>
@@ -460,58 +404,6 @@ h1 span { color: #ff6770; }
   gap: 18px;
   align-items: stretch;
 }
-.fleet-controls {
-  display: grid;
-  grid-template-columns: minmax(0, 1.4fr) repeat(2, minmax(0, 1fr));
-  align-items: end;
-  gap: 16px;
-  padding: 20px;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: 16px;
-}
-.fleet-field { display: flex; min-width: 0; flex-direction: column; gap: 7px; }
-.fleet-field > span { font-size: 0.82rem; color: var(--color-text); font-weight: 700; }
-.fleet-field > input,
-.fleet-field > select {
-  box-sizing: border-box;
-  width: 100%;
-  min-height: 44px;
-  padding: 10px 12px;
-  border: 1px solid #c4c2c2;
-  background: var(--color-surface);
-  color: var(--color-text);
-  font: inherit;
-  font-size: 0.9rem;
-  border-radius: 9px;
-}
-.fleet-field > select { appearance: auto; cursor: pointer; }
-.fleet-field > input:focus-visible,
-.fleet-field > select:focus-visible,
-.clear-filters:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 2px;
-}
-.fleet-results {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px;
-  min-height: 52px;
-  color: var(--color-muted);
-  font-size: 0.84rem;
-}
-.fleet-results p { margin: 0; }
-.clear-filters {
-  min-height: 40px;
-  padding: 4px 8px;
-  border-radius: 5px;
-  color: var(--color-primary);
-  font-weight: 700;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
 .fleet-card,
 .vehicle-placeholder,
 .empty-state {
@@ -643,8 +535,6 @@ h1 span { color: #ff6770; }
   .hero-copy { max-width: 100%; }
   .vehicle-card { min-height: 0; }
   .contact-section { grid-template-columns:1fr; padding:24px; }
-  .fleet-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .fleet-field:first-child { grid-column: 1 / -1; }
   .fleet-section { padding-bottom: 36px; }
   .how-section { padding: 28px 0 36px; }
   .how-grid { grid-template-columns: 1fr; gap: 20px; }
@@ -663,8 +553,6 @@ h1 span { color: #ff6770; }
   .action-button { width: 100%; }
   .vehicle-card { min-height: 0; }
   .fleet-grid, .loading-grid { grid-template-columns: 1fr; gap: 14px; }
-  .fleet-controls { grid-template-columns: 1fr; gap: 12px; padding: 16px; }
-  .fleet-field > input, .fleet-field > select { font-size: 1rem; }
   .fleet-card { padding: 0; }
   .section-heading { align-items: flex-start; }
   .site-footer { align-items: flex-start; flex-direction: column; }

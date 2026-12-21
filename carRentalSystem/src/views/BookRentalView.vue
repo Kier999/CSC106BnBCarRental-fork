@@ -225,6 +225,7 @@ async function submit() {
             v-else-if="activeStep === 2"
             v-model:selected-vehicle-id="selectedVehicleId"
             :vehicles="availableVehicles"
+            :days="rentalDays"
             @back="activeStep = 1"
             @next="openItinerary"
           />

@@ -30,9 +30,9 @@ const statusMessage = computed(() => {
     return 'Waiting for administrator review. Your license has been submitted; no new upload is needed. The administrator must verify it and approve the booking. Return to booking tracking and check again later.'
   }
   if (context.value.verification_status === 'Rejected') {
-    return 'The document was rejected. You may submit another sample image while the booking is pending.'
+    return 'The document was rejected. You may submit another license image while the booking is pending.'
   }
-  return 'Submit your license image before the administrator approves the booking.'
+  return 'Submit your license image, then wait for administrator approval. Return to Track booking to check your status and submit the downpayment receipt after approval.'
 })
 
 function clearContext() {
@@ -71,7 +71,7 @@ function selectProof(event) {
   if (!['image/jpeg', 'image/png'].includes(file.type) ||
       file.size === 0 || file.size > 5 * 1024 * 1024) {
     event.target.value = ''
-    error.value = 'Choose a JPG or PNG sample image no larger than 5 MB.'
+    error.value = 'Choose a JPG or PNG image no larger than 5 MB.'
     return
   }
   proof.value = file
@@ -86,7 +86,7 @@ async function uploadLicense() {
     return
   }
   if (!proof.value) {
-    error.value = 'Choose a sample license image first.'
+    error.value = 'Choose a license image first.'
     return
   }
   submitting.value = true
@@ -144,7 +144,7 @@ onMounted(() => {
               Check license status
             </v-btn>
           </form>
-          <v-alert v-if="error" type="error" variant="tonal" class="mt-4" role="alert">{{ error }}</v-alert>
+          <v-alert v-if="error && !canUpload" type="error" variant="tonal" class="mt-4" role="alert">{{ error }}</v-alert>
           <v-alert v-if="notice" type="success" variant="tonal" class="mt-4">{{ notice }}</v-alert>
 
           <template v-if="context">
@@ -161,7 +161,7 @@ onMounted(() => {
             <form v-if="canUpload" class="booking-form mt-4" @submit.prevent="uploadLicense">
               <h2>Upload license image</h2>
               <v-alert class="booking-field-full mb-3" type="warning" variant="tonal">
-                Use only a fictional license image marked SAMPLE. Do not upload real identification or personal information.
+                Project preview: upload a test image without real identification or personal information.
               </v-alert>
               <div class="license-field booking-field-full">
                 <label for="driver-license-proof">Driver's license image</label>
@@ -172,6 +172,7 @@ onMounted(() => {
                 <p class="license-help">JPG or PNG only, maximum 5 MB. Images are kept in private storage for administrator review.</p>
                 <p v-if="proof" class="selected-file">{{ proof.name }}</p>
               </div>
+              <v-alert v-if="error" class="booking-field-full" type="error" variant="tonal" role="alert">{{ error }}</v-alert>
               <v-btn class="booking-submit" type="submit" block color="primary" :loading="submitting" :disabled="submitting || loading">
                 Submit license image
               </v-btn>

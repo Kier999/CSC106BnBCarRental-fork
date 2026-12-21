@@ -133,8 +133,9 @@ async function submitPayment() {
     if (fileInput.value) fileInput.value.value = ''
     await loadContext({ clear: false })
   } catch (error) {
-    paymentError.value = error.message || 'Unable to submit payment. Check its status before retrying.'
+    const message = error.message || 'Unable to submit payment. Check its status before retrying.'
     await loadContext({ clear: false })
+    paymentError.value = message
   } finally {
     submitting.value = false
   }
@@ -182,7 +183,7 @@ onMounted(() => {
           <v-alert v-if="notice" type="success" variant="tonal" class="mt-4">
             {{ notice }}
           </v-alert>
-          <v-alert v-if="paymentError" type="error" variant="tonal" class="mt-4" role="alert">
+          <v-alert v-if="paymentError && !canPay" type="error" variant="tonal" class="mt-4" role="alert">
             {{ paymentError }}
           </v-alert>
 
@@ -217,7 +218,7 @@ onMounted(() => {
                 <ol class="payment-steps">
                   <li v-if="context.pricing_snapshot">For testing, use the required downpayment shown above.</li>
                   <li v-else>For this older booking, enter a fictional payment amount.</li>
-                  <li>Enter a fictional transaction reference and upload a sample receipt image.</li>
+                  <li>Enter a fictional transaction reference and upload a receipt image without personal details.</li>
                   <li v-if="context.pricing_snapshot">Wait for administrator verification. In a live rental, the remaining balance is due at pickup.</li>
                   <li v-else>Wait for administrator verification.</li>
                 </ol>
@@ -241,9 +242,10 @@ onMounted(() => {
                     accept="image/jpeg,image/png" required :disabled="submitting || loading"
                     @change="selectProof"
                   />
-                  <p class="license-help">JPG or PNG only, maximum 5 MB. Use a sample receipt.</p>
+                  <p class="license-help">JPG or PNG only, maximum 5 MB.</p>
                   <p v-if="proof" class="selected-file">{{ proof.name }}</p>
                 </div>
+                <v-alert v-if="paymentError" class="booking-field-full" type="error" variant="tonal" role="alert">{{ paymentError }}</v-alert>
                 <v-btn
                   class="booking-submit" type="submit" color="primary" block
                   :loading="submitting" :disabled="submitting || loading"
@@ -252,6 +254,9 @@ onMounted(() => {
                 </v-btn>
               </form>
             </template>
+            <div class="booking-actions">
+              <v-btn :to="{ name: 'track-booking' }" color="primary" variant="outlined" :disabled="submitting">Return to booking tracking</v-btn>
+            </div>
           </template>
         </section>
       </div>

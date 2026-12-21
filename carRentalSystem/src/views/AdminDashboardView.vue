@@ -5,6 +5,7 @@ import { RouterLink, useRouter } from 'vue-router'
 import { signOutAdmin } from '../services/adminAuth'
 import { requireSupabase } from '../supabase'
 import PriceBreakdown from '../components/booking/PriceBreakdown.vue'
+import AdminRecordFilters from '../components/fleet/AdminRecordFilters.vue'
 import { formatDate, formatRate } from '../services/rentals'
 
 const router = useRouter()
@@ -72,6 +73,39 @@ const selectedLicense = ref(null)
 const licenseUrl = ref('')
 const licenseImageError = ref('')
 let licenseRequest = 0
+
+// Filter the already-authorized records locally. Review actions still use original IDs.
+const bookingSearch = ref('')
+const bookingFilter = ref('')
+const fleetSearch = ref('')
+const fleetFilter = ref('')
+const paymentSearch = ref('')
+const paymentFilter = ref('')
+const licenseSearch = ref('')
+const licenseFilter = ref('')
+
+function matchesSearch(search, ...fields) {
+  const haystack = fields.map(value => String(value ?? '').toLowerCase()).join(' ')
+  return search.trim().toLowerCase().split(/\s+/).every(term => haystack.includes(term))
+}
+function statuses(rows, additions) {
+  return [...new Set([...additions, ...rows.map(row => row.status).filter(Boolean)])]
+}
+const bookingStatuses = computed(() => statuses(bookings.value, ['Pending', 'Approved', 'Confirmed', 'Rejected', 'Expired']))
+const paymentStatuses = computed(() => statuses(payments.value, ['Submitted', 'Verified', 'Rejected']))
+const documentStatuses = computed(() => statuses(licenses.value, ['Submitted', 'Verified', 'Rejected']))
+const visibleBookings = computed(() => bookings.value.filter(row =>
+  (!bookingFilter.value || row.status === bookingFilter.value) &&
+  matchesSearch(bookingSearch.value, row.id, row.reference, row.customer, row.vehicle, row.dates, row.status)))
+const visibleFleet = computed(() => vehicles.value.filter(row =>
+  (!fleetFilter.value || fleetFilter.value === (row.isActive ? 'Active' : 'Inactive')) &&
+  matchesSearch(fleetSearch.value, row.id, row.name, row.type, row.description, row.dailyRate)))
+const visiblePayments = computed(() => payments.value.filter(row =>
+  (!paymentFilter.value || row.status === paymentFilter.value) &&
+  matchesSearch(paymentSearch.value, row.reference, row.customer, row.vehicle, row.transaction, row.bookingStatus, row.amount)))
+const visibleLicenses = computed(() => licenses.value.filter(row =>
+  (!licenseFilter.value || row.status === licenseFilter.value) &&
+  matchesSearch(licenseSearch.value, row.reference, row.customer, row.vehicle, row.bookingStatus)))
 
 const pendingLicenses = computed(() => licenses.value.filter((document) => document.status === 'Submitted').length)
 const licenseStatuses = computed(() => {
@@ -633,11 +667,15 @@ async function reviewLicense(action) {
           <v-alert v-if="licenseListError" type="warning" variant="tonal" class="mb-3">
             License status could not be loaded. Refresh or open the Driver's licenses tab before approving bookings.
           </v-alert>
+          <AdminRecordFilters v-if="!loadingBookings && bookings.length" v-model:search="bookingSearch"
+            v-model:status="bookingFilter" :statuses="bookingStatuses" placeholder="Booking reference, customer, vehicle"
+            status-label="Status" :count="visibleBookings.length" :total="bookings.length" />
           <v-progress-linear v-if="loadingBookings" indeterminate color="primary" />
           <p v-else-if="!bookingError && !bookings.length" class="my-4">
             No booking requests found.
           </p>
-          <div v-else-if="bookings.length" class="admin-records">
+          <p v-else-if="bookings.length && !visibleBookings.length" class="my-4" role="status">No matching records. Clear filters or try a different search.</p>
+          <div v-else-if="visibleBookings.length" class="admin-records">
             <p class="admin-table-scroll-hint">Scroll the table horizontally to see all booking details and actions.</p>
             <div class="table-wrap">
             <table class="admin-table" role="table">
@@ -653,7 +691,7 @@ async function reviewLicense(action) {
                 </tr>
               </thead>
               <tbody role="rowgroup">
-                <tr role="row" v-for="booking in bookings" :key="booking.id">
+                <tr role="row" v-for="booking in visibleBookings" :key="booking.id">
                   <td role="cell" data-label="Request" class="booking-reference">{{ booking.reference }}</td>
                   <td role="cell" data-label="Customer">{{ booking.customer }}</td>
                   <td role="cell" data-label="Vehicle">{{ booking.vehicle }}</td>
@@ -754,11 +792,15 @@ async function reviewLicense(action) {
           <v-alert v-if="vehicleError" type="error" variant="tonal" class="mb-3">
             {{ vehicleError }}
           </v-alert>
+          <AdminRecordFilters v-if="!loadingVehicles && vehicles.length" v-model:search="fleetSearch"
+            v-model:status="fleetFilter" :statuses="['Active', 'Inactive']" placeholder="Vehicle name, type, rate"
+            status-label="Listing" :count="visibleFleet.length" :total="vehicles.length" />
           <v-progress-linear v-if="loadingVehicles" indeterminate color="primary" />
           <p v-else-if="!vehicleError && !vehicles.length" class="my-4">
             No vehicles found. Add a vehicle to begin.
           </p>
-          <div v-else-if="vehicles.length" class="table-wrap">
+          <p v-else-if="vehicles.length && !visibleFleet.length" class="my-4" role="status">No matching records. Clear filters or try a different search.</p>
+          <div v-else-if="visibleFleet.length" class="table-wrap">
             <table class="admin-table" role="table">
               <thead role="rowgroup">
                 <tr role="row">
@@ -770,7 +812,7 @@ async function reviewLicense(action) {
                 </tr>
               </thead>
               <tbody role="rowgroup">
-                <tr role="row" v-for="vehicle in vehicles" :key="vehicle.id">
+                <tr role="row" v-for="vehicle in visibleFleet" :key="vehicle.id">
                   <td role="cell" data-label="Vehicle">
                     <strong>{{ vehicle.name }}</strong>
                     <small v-if="vehicle.description" class="vehicle-description d-block">
@@ -819,11 +861,15 @@ async function reviewLicense(action) {
           <v-alert v-if="paymentError" type="error" variant="tonal" class="mb-3">
             {{ paymentError }}
           </v-alert>
+          <AdminRecordFilters v-if="!loadingPayments && payments.length" v-model:search="paymentSearch"
+            v-model:status="paymentFilter" :statuses="paymentStatuses" placeholder="Booking, customer, GCash reference"
+            status-label="Status" :count="visiblePayments.length" :total="payments.length" />
           <v-progress-linear v-if="loadingPayments" indeterminate color="primary" />
           <p v-else-if="!paymentError && !payments.length" class="my-4">
             No payment submissions found.
           </p>
-          <div v-else-if="payments.length" class="table-wrap">
+          <p v-else-if="payments.length && !visiblePayments.length" class="my-4" role="status">No matching records. Clear filters or try a different search.</p>
+          <div v-else-if="visiblePayments.length" class="table-wrap">
             <table class="admin-table" role="table">
               <thead role="rowgroup">
                 <tr role="row">
@@ -836,7 +882,7 @@ async function reviewLicense(action) {
                 </tr>
               </thead>
               <tbody role="rowgroup">
-                <tr role="row" v-for="payment in payments" :key="payment.id">
+                <tr role="row" v-for="payment in visiblePayments" :key="payment.id">
                   <td role="cell" data-label="Booking" class="booking-reference">
                     <strong>{{ payment.reference }}</strong>
                     <small class="d-block payment-secondary">{{ payment.customer }}</small>
@@ -882,9 +928,13 @@ async function reviewLicense(action) {
           </div>
           <v-alert v-if="licenseNotice" type="success" variant="tonal" class="mb-3">{{ licenseNotice }}</v-alert>
           <v-alert v-if="licenseListError" type="error" variant="tonal" class="mb-3">{{ licenseListError }}</v-alert>
+          <AdminRecordFilters v-if="!loadingLicenses && licenses.length" v-model:search="licenseSearch"
+            v-model:status="licenseFilter" :statuses="documentStatuses" placeholder="Booking reference, customer, vehicle"
+            status-label="Status" :count="visibleLicenses.length" :total="licenses.length" />
           <v-progress-linear v-if="loadingLicenses" indeterminate color="primary" />
           <p v-else-if="!licenseListError && !licenses.length" class="my-4">No license documents have been submitted.</p>
-          <div v-else-if="licenses.length" class="table-wrap">
+          <p v-else-if="licenses.length && !visibleLicenses.length" class="my-4" role="status">No matching records. Clear filters or try a different search.</p>
+          <div v-else-if="visibleLicenses.length" class="table-wrap">
             <table class="admin-table" role="table">
               <thead role="rowgroup">
                 <tr role="row">
@@ -897,7 +947,7 @@ async function reviewLicense(action) {
                 </tr>
               </thead>
               <tbody role="rowgroup">
-                <tr role="row" v-for="document in licenses" :key="document.id">
+                <tr role="row" v-for="document in visibleLicenses" :key="document.id">
                   <td role="cell" data-label="Booking" class="booking-reference">{{ document.reference }}<small class="d-block payment-secondary">{{ document.vehicle }}</small></td>
                   <td role="cell" data-label="Customer">{{ document.customer }}</td>
                   <td role="cell" data-label="Document status">

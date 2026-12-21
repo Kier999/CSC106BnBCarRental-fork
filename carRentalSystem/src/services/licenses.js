@@ -36,12 +36,17 @@ export async function submitDriverLicense({ reference, passcode, proof }) {
   body.append('passcode', passcode.trim())
   body.append('proof', proof, proof.name)
 
-  const response = await fetch(url.replace(/\/$/, '') + '/functions/v1/submit-driver-license', {
-    method: 'POST',
-    headers: { apikey: key },
-    credentials: 'omit',
-    body,
-  })
+  let response
+  try {
+    response = await fetch(url.replace(/\/$/, '') + '/functions/v1/submit-driver-license', {
+      method: 'POST',
+      headers: { apikey: key },
+      credentials: 'omit',
+      body,
+    })
+  } catch {
+    throw new Error('Unable to reach the license upload service. Check your connection or contact BnB. Check license status before retrying.')
+  }
   const result = await response.json().catch(() => null)
   if (!response.ok) {
     throw new Error(result?.error || result?.message || 'Unable to upload the document. Check its status before retrying.')
