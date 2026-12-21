@@ -1,15 +1,24 @@
 :root {
-  --color-background: #f7f8fc;
+  --color-background: #f6f6f5;
   --color-surface: #ffffff;
-  --color-text: #202338;
-  --color-muted: #62667b;
-  --color-primary: #6658d3;
-  --color-primary-soft: #f0eeff;
-  --color-border: #e4e6f0;
-  --color-card-start: #292748;
-  --color-card-mid: #413b73;
+  --color-text: #171719;
+  --color-muted: #5c5c63;
+  --color-primary: #bd1521;
+  --color-primary-soft: #fcebec;
+  --color-border: #e1e0df;
+  --color-card-start: #171719;
+  --color-card-mid: #343438;
   --color-success: #316b52;
   --color-success-soft: #e8f4ec;
   --color-warning: #7a5418;
   --color-warning-soft: #fff4d8;
+}
+
+/* Keep the app within the viewport when a route contains wide table data. */
+#app,
+.v-application,
+.v-application__wrap {
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
 }

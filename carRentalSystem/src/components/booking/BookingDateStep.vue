@@ -81,8 +81,13 @@ async function continueToVehicles() {
     <v-alert v-if="serverError" type="error" variant="tonal" class="booking-field-full">
       {{ serverError }}
     </v-alert>
-    <v-btn class="booking-submit" block color="primary" size="large" type="submit" :loading="loading" :disabled="loading">
-      Find available vehicles
-    </v-btn>
+    <div class="booking-actions">
+      <v-btn variant="outlined" color="primary" to="/" :disabled="loading">
+        Back to home
+      </v-btn>
+      <v-btn color="primary" size="large" type="submit" :loading="loading" :disabled="loading">
+        Find available vehicles
+      </v-btn>
+    </div>
   </form>
 </template>

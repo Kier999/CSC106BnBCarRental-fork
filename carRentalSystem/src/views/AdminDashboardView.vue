@@ -1,8 +1,10 @@
 <script setup>
+import BrandLogo from '../components/brand/BrandLogo.vue'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import { signOutAdmin } from '../services/adminAuth'
 import { requireSupabase } from '../supabase'
+import PriceBreakdown from '../components/booking/PriceBreakdown.vue'
 import { formatDate, formatRate } from '../services/rentals'
 
 const router = useRouter()
@@ -86,6 +88,31 @@ function licenseStatus(reference) {
   return licenseStatuses.value.get(reference) || 'Not submitted'
 }
 
+function licenseApprovalMessage(reference) {
+  if (loadingLicenses.value) return 'Checking license status…'
+  switch (licenseStatus(reference)) {
+    case 'Submitted': return 'Review and verify the submitted license before approving.'
+    case 'Rejected': return 'License rejected. Wait for the customer to resubmit.'
+    case 'Not submitted': return 'Waiting for the customer to upload a license.'
+    case 'Unavailable': return 'License status unavailable. Refresh before approving.'
+    default: return 'A verified driver license is required before approval.'
+  }
+}
+
+function reviewSubmittedLicense(reference) {
+  if (loadingLicenses.value || reviewingLicenseId.value !== null) return
+  const document = licenses.value.find(item =>
+    item.reference === reference && canReviewLicense(item),
+  )
+  if (!document) {
+    bookingError.value = 'No reviewable license found. Refresh the booking and license list.'
+    return
+  }
+  bookingError.value = ''
+  licenseNotice.value = ''
+  openLicense(document)
+}
+
 const pendingBookings = computed(
   () => bookings.value.filter((booking) => booking.status === 'Pending').length,
 )
@@ -93,7 +120,7 @@ const vehicleDialog = ref(false)
 const formMessage = ref('')
 const vehicleForm = ref(emptyVehicleForm())
 const vehicleTypes = [
-  'Sedan', 'Hatchback', 'MPV', 'SUV', 'Van', 'Pickup', 'Compact', 'Electric', 'Other',
+  'Sedan', 'MPV', 'SUV', 'Van', 'Pickup',
 ]
 
 function emptyVehicleForm() {
@@ -114,7 +141,7 @@ async function loadBookings() {
   loadingBookings.value = true
   bookingError.value = ''
   try {
-    const { data, error } = await requireSupabase().rpc('get_admin_bookings')
+    const { data, error } = await requireSupabase().rpc('get_admin_bookings_priced')
     if (error) throw error
     bookings.value = (data ?? []).map((row) => ({
       id: row.booking_id,
@@ -124,6 +151,7 @@ async function loadBookings() {
       dates: `${formatDate(row.start_date)} – ${formatDate(row.end_date)}`,
       status: row.booking_status,
       paymentDeadline: row.payment_deadline,
+      pricingSnapshot: row.pricing_snapshot,
     }))
   } catch (error) {
     bookings.value = []
@@ -141,7 +169,7 @@ async function reviewBooking(bookingId, action) {
     return
   }
   const question = action === 'Approved'
-    ? 'Approve this booking and start the 48-hour payment deadline?'
+    ? 'Driver license verified. Approve this booking and start the 48-hour payment deadline?'
     : 'Reject this booking request?'
   if (!window.confirm(question)) return
   reviewingId.value = bookingId
@@ -222,7 +250,7 @@ async function saveVehicle() {
   const rate = Number(form.dailyRate)
 
   if (!name || !type || !Number.isFinite(rate) || rate < 0.01 || rate >= 100000000) {
-    formMessage.value = 'Enter a vehicle name, type, and a valid daily rate greater than zero.'
+    formMessage.value = 'Enter a vehicle name, type, and a valid city-drive base rate greater than zero.'
     return
   }
 
@@ -522,8 +550,8 @@ async function reviewLicense(action) {
     <v-container class="admin-container">
       <header class="admin-topbar">
         <RouterLink class="admin-brand" to="/">
-          <span class="admin-brand-mark">B</span>
-          <span>BnB Car Rental System <span class="admin-brand-suffix">ADMIN</span></span>
+          <BrandLogo />
+          <span class="admin-brand-suffix">ADMIN</span>
         </RouterLink>
         <RouterLink class="admin-topbar-link" to="/">Back to website</RouterLink>
         <v-btn
@@ -561,7 +589,7 @@ async function reviewLicense(action) {
             type="button"
             @click="selectSection(section.id)"
           >
-            {{ section.label }}
+            <span class="section-label">{{ section.label }}</span>
             <span v-if="section.id === 'bookings'" class="pending-tab-count">
               {{ pendingBookings }}
             </span>
@@ -576,7 +604,7 @@ async function reviewLicense(action) {
           <div class="panel-heading">
             <div>
               <h2>Booking requests</h2>
-              <p>Review pending requests. Approval starts the 48-hour downpayment deadline.</p>
+              <p>Verify the driver’s license before approving a booking. Approval starts the 48-hour downpayment deadline.</p>
             </div>
             <div class="d-flex flex-wrap align-center ga-2">
               <span class="pending-count">{{ pendingBookings }} awaiting review</span>
@@ -596,6 +624,9 @@ async function reviewLicense(action) {
           <v-alert v-if="bookingNotice" type="success" variant="tonal" class="mb-3">
             {{ bookingNotice }}
           </v-alert>
+          <v-alert v-if="licenseNotice" type="success" variant="tonal" class="mb-3">
+            {{ licenseNotice }}
+          </v-alert>
           <v-alert v-if="bookingError" type="error" variant="tonal" class="mb-3">
             {{ bookingError }}
           </v-alert>
@@ -606,25 +637,35 @@ async function reviewLicense(action) {
           <p v-else-if="!bookingError && !bookings.length" class="my-4">
             No booking requests found.
           </p>
-          <div v-else-if="bookings.length" class="table-wrap">
-            <table class="admin-table">
-              <thead>
-                <tr>
-                  <th>Request</th>
-                  <th>Customer</th>
-                  <th>Vehicle</th>
-                  <th>Dates</th>
-                  <th>Status</th>
-                  <th><span class="admin-visually-hidden">Actions</span></th>
+          <div v-else-if="bookings.length" class="admin-records">
+            <p class="admin-table-scroll-hint">Scroll the table horizontally to see all booking details and actions.</p>
+            <div class="table-wrap">
+            <table class="admin-table" role="table">
+              <thead role="rowgroup">
+                <tr role="row">
+                  <th role="columnheader" scope="col">Request</th>
+                  <th role="columnheader" scope="col">Customer</th>
+                  <th role="columnheader" scope="col">Vehicle</th>
+                  <th role="columnheader" scope="col">Dates</th>
+                  <th role="columnheader" scope="col">Rental price</th>
+                  <th role="columnheader" scope="col">Status</th>
+                  <th role="columnheader" scope="col"><span class="admin-visually-hidden">Actions</span></th>
                 </tr>
               </thead>
-              <tbody>
-                <tr v-for="booking in bookings" :key="booking.id">
-                  <td class="booking-reference">{{ booking.reference }}</td>
-                  <td>{{ booking.customer }}</td>
-                  <td>{{ booking.vehicle }}</td>
-                  <td>{{ booking.dates }}</td>
-                  <td>
+              <tbody role="rowgroup">
+                <tr role="row" v-for="booking in bookings" :key="booking.id">
+                  <td role="cell" data-label="Request" class="booking-reference">{{ booking.reference }}</td>
+                  <td role="cell" data-label="Customer">{{ booking.customer }}</td>
+                  <td role="cell" data-label="Vehicle">{{ booking.vehicle }}</td>
+                  <td role="cell" data-label="Dates">{{ booking.dates }}</td>
+                  <td role="cell" data-label="Rental price" class="admin-booking-price">
+                    <details v-if="booking.pricingSnapshot">
+                      <summary>{{ formatRate(booking.pricingSnapshot.rental_total) }}</summary>
+                      <PriceBreakdown :quote="booking.pricingSnapshot" compact />
+                    </details>
+                    <small v-else>Legacy demo</small>
+                  </td>
+                  <td role="cell" data-label="Status">
                     <span
                       :class="
                         ['Approved', 'Confirmed'].includes(booking.status)
@@ -644,8 +685,21 @@ async function reviewLicense(action) {
                       License: {{ licenseStatus(booking.reference) }}
                     </small>
                   </td>
-                  <td>
+                  <td role="cell" data-label="Actions">
                     <div v-if="booking.status === 'Pending'" class="d-flex flex-wrap ga-1">
+                      <div v-if="licenseStatus(booking.reference) !== 'Verified'" class="w-100 mb-1">
+                        <small class="d-block payment-secondary" role="status">
+                          {{ licenseApprovalMessage(booking.reference) }}
+                        </small>
+                        <v-btn
+                          v-if="licenseStatus(booking.reference) === 'Submitted'"
+                          color="primary" size="small" variant="outlined" class="mt-2"
+                          :disabled="reviewingLicenseId !== null || loadingLicenses || reviewingId !== null"
+                          @click="reviewSubmittedLicense(booking.reference)"
+                        >
+                          Review license
+                        </v-btn>
+                      </div>
                       <v-btn
                         color="primary"
                         size="small"
@@ -665,10 +719,12 @@ async function reviewLicense(action) {
                         Reject
                       </v-btn>
                     </div>
+                    <small v-else>No review action required.</small>
                   </td>
                 </tr>
               </tbody>
             </table>
+            </div>
           </div>
         </section>
 
@@ -703,32 +759,32 @@ async function reviewLicense(action) {
             No vehicles found. Add a vehicle to begin.
           </p>
           <div v-else-if="vehicles.length" class="table-wrap">
-            <table class="admin-table">
-              <thead>
-                <tr>
-                  <th>Vehicle</th>
-                  <th>Type</th>
-                  <th>Daily rate</th>
-                  <th>Listing</th>
-                  <th><span class="admin-visually-hidden">Actions</span></th>
+            <table class="admin-table" role="table">
+              <thead role="rowgroup">
+                <tr role="row">
+                  <th role="columnheader" scope="col">Vehicle</th>
+                  <th role="columnheader" scope="col">Type</th>
+                  <th role="columnheader" scope="col">Daily rate</th>
+                  <th role="columnheader" scope="col">Listing</th>
+                  <th role="columnheader" scope="col"><span class="admin-visually-hidden">Actions</span></th>
                 </tr>
               </thead>
-              <tbody>
-                <tr v-for="vehicle in vehicles" :key="vehicle.id">
-                  <td>
+              <tbody role="rowgroup">
+                <tr role="row" v-for="vehicle in vehicles" :key="vehicle.id">
+                  <td role="cell" data-label="Vehicle">
                     <strong>{{ vehicle.name }}</strong>
                     <small v-if="vehicle.description" class="vehicle-description d-block">
                       {{ vehicle.description }}
                     </small>
                   </td>
-                  <td>{{ vehicle.type }}</td>
-                  <td>{{ formatRate(vehicle.dailyRate) }} / day</td>
-                  <td>
+                  <td role="cell" data-label="Type">{{ vehicle.type }}</td>
+                  <td role="cell" data-label="Daily rate">{{ formatRate(vehicle.dailyRate) }} / day</td>
+                  <td role="cell" data-label="Listing">
                     <span :class="vehicle.isActive ? 'status-pill status-approved' : 'status-pill status-pending'">
                       {{ vehicle.isActive ? 'Active' : 'Inactive' }}
                     </span>
                   </td>
-                  <td>
+                  <td role="cell" data-label="Actions">
                     <v-btn
                       color="primary" size="small" variant="text"
                       :disabled="savingVehicle || loadingVehicles"
@@ -768,37 +824,37 @@ async function reviewLicense(action) {
             No payment submissions found.
           </p>
           <div v-else-if="payments.length" class="table-wrap">
-            <table class="admin-table">
-              <thead>
-                <tr>
-                  <th>Booking</th>
-                  <th>GCash reference</th>
-                  <th>Amount</th>
-                  <th>Payment status</th>
-                  <th>Booking status</th>
-                  <th><span class="admin-visually-hidden">Actions</span></th>
+            <table class="admin-table" role="table">
+              <thead role="rowgroup">
+                <tr role="row">
+                  <th role="columnheader" scope="col">Booking</th>
+                  <th role="columnheader" scope="col">GCash reference</th>
+                  <th role="columnheader" scope="col">Amount</th>
+                  <th role="columnheader" scope="col">Payment status</th>
+                  <th role="columnheader" scope="col">Booking status</th>
+                  <th role="columnheader" scope="col"><span class="admin-visually-hidden">Actions</span></th>
                 </tr>
               </thead>
-              <tbody>
-                <tr v-for="payment in payments" :key="payment.id">
-                  <td class="booking-reference">
+              <tbody role="rowgroup">
+                <tr role="row" v-for="payment in payments" :key="payment.id">
+                  <td role="cell" data-label="Booking" class="booking-reference">
                     <strong>{{ payment.reference }}</strong>
                     <small class="d-block payment-secondary">{{ payment.customer }}</small>
                     <small class="d-block payment-secondary">{{ payment.vehicle }}</small>
                   </td>
-                  <td class="booking-reference">
+                  <td role="cell" data-label="GCash reference" class="booking-reference">
                     {{ payment.transaction }}
                     <small class="d-block payment-secondary">{{ formatDeadline(payment.submittedAt) }}</small>
                   </td>
-                  <td>{{ formatRate(payment.amount) }}</td>
-                  <td>
+                  <td role="cell" data-label="Amount">{{ formatRate(payment.amount) }}</td>
+                  <td role="cell" data-label="Payment status">
                     <v-chip size="small" variant="tonal"
                       :color="payment.status === 'Verified' ? 'success' : payment.status === 'Rejected' ? 'error' : 'warning'">
                       {{ payment.status }}
                     </v-chip>
                   </td>
-                  <td>{{ payment.bookingStatus }}</td>
-                  <td>
+                  <td role="cell" data-label="Booking status">{{ payment.bookingStatus }}</td>
+                  <td role="cell" data-label="Actions">
                     <v-btn color="primary" size="small" variant="text"
                       :disabled="loadingPayments || reviewingPaymentId !== null"
                       @click="openReceipt(payment)">
@@ -829,30 +885,30 @@ async function reviewLicense(action) {
           <v-progress-linear v-if="loadingLicenses" indeterminate color="primary" />
           <p v-else-if="!licenseListError && !licenses.length" class="my-4">No license documents have been submitted.</p>
           <div v-else-if="licenses.length" class="table-wrap">
-            <table class="admin-table">
-              <thead>
-                <tr>
-                  <th>Booking</th>
-                  <th>Customer</th>
-                  <th>Document status</th>
-                  <th>Booking status</th>
-                  <th>Submitted</th>
-                  <th><span class="admin-visually-hidden">Actions</span></th>
+            <table class="admin-table" role="table">
+              <thead role="rowgroup">
+                <tr role="row">
+                  <th role="columnheader" scope="col">Booking</th>
+                  <th role="columnheader" scope="col">Customer</th>
+                  <th role="columnheader" scope="col">Document status</th>
+                  <th role="columnheader" scope="col">Booking status</th>
+                  <th role="columnheader" scope="col">Submitted</th>
+                  <th role="columnheader" scope="col"><span class="admin-visually-hidden">Actions</span></th>
                 </tr>
               </thead>
-              <tbody>
-                <tr v-for="document in licenses" :key="document.id">
-                  <td class="booking-reference">{{ document.reference }}<small class="d-block payment-secondary">{{ document.vehicle }}</small></td>
-                  <td>{{ document.customer }}</td>
-                  <td>
+              <tbody role="rowgroup">
+                <tr role="row" v-for="document in licenses" :key="document.id">
+                  <td role="cell" data-label="Booking" class="booking-reference">{{ document.reference }}<small class="d-block payment-secondary">{{ document.vehicle }}</small></td>
+                  <td role="cell" data-label="Customer">{{ document.customer }}</td>
+                  <td role="cell" data-label="Document status">
                     <v-chip size="small" variant="tonal"
                       :color="document.status === 'Verified' ? 'success' : document.status === 'Rejected' ? 'error' : 'warning'">
                       {{ document.status }}
                     </v-chip>
                   </td>
-                  <td>{{ document.bookingStatus }}</td>
-                  <td>{{ formatDeadline(document.submittedAt) }}</td>
-                  <td>
+                  <td role="cell" data-label="Booking status">{{ document.bookingStatus }}</td>
+                  <td role="cell" data-label="Submitted">{{ formatDeadline(document.submittedAt) }}</td>
+                  <td role="cell" data-label="Actions">
                     <v-btn color="primary" size="small" variant="text"
                       :disabled="loadingLicenses || reviewingLicenseId !== null" @click="openLicense(document)">
                       {{ canReviewLicense(document) ? 'Review document' : 'View document' }}

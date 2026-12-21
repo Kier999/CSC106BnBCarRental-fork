@@ -1,4 +1,5 @@
 <script setup>
+import BrandLogo from '../components/brand/BrandLogo.vue'
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import {
@@ -19,14 +20,14 @@ const canUpload = computed(() => canSubmitLicense(context.value))
 
 const statusMessage = computed(() => {
   if (!context.value) return ''
+  if (context.value.booking_status !== 'Pending') {
+    return 'The booking is no longer Pending. Return to booking tracking for its current status and the next action.'
+  }
   if (context.value.verification_status === 'Verified') {
-    return 'Your license document has been verified. The administrator can review your booking for approval.'
+    return 'License verified. Wait for the administrator to approve your booking before proceeding to payment. Return to booking tracking and check again later.'
   }
   if (context.value.verification_status === 'Submitted') {
-    return 'Your license document is awaiting administrator review.'
-  }
-  if (context.value.booking_status !== 'Pending') {
-    return 'License uploads are available only while your booking is pending.'
+    return 'Waiting for administrator review. Your license has been submitted; no new upload is needed. The administrator must verify it and approve the booking. Return to booking tracking and check again later.'
   }
   if (context.value.verification_status === 'Rejected') {
     return 'The document was rejected. You may submit another sample image while the booking is pending.'
@@ -96,7 +97,7 @@ async function uploadLicense() {
       proof: proof.value,
     })
     context.value = { ...context.value, verification_status: 'Submitted' }
-    notice.value = 'Document submitted successfully. Your booking remains Pending until the administrator verifies the document and reviews the request.'
+    notice.value = 'Document submitted successfully. Please wait for the administrator to verify your license and approve the booking. Your booking is still Pending.'
     proof.value = null
     if (fileInput.value) fileInput.value.value = ''
     await loadContext({ clear: false })
@@ -119,8 +120,7 @@ onMounted(() => {
     <v-container class="booking-container">
       <header class="booking-header">
         <RouterLink class="booking-brand" to="/" aria-label="BnB Car Rental System home">
-          <span class="booking-brand-mark">B</span>
-          <span>BnB Car Rental System</span>
+          <BrandLogo />
         </RouterLink>
         <RouterLink class="booking-back-link" :to="{ name: 'track-booking' }">Back to booking tracking</RouterLink>
       </header>
@@ -156,7 +156,7 @@ onMounted(() => {
                 <div><dt>Booking status</dt><dd>{{ context.booking_status }}</dd></div>
                 <div><dt>License status</dt><dd><v-chip color="primary" size="small" variant="tonal">{{ context.verification_status || 'Not submitted' }}</v-chip></dd></div>
               </dl>
-              <p class="availability-note mt-3">{{ statusMessage }}</p>
+              <v-alert type="info" title="What happens next" variant="tonal" class="mt-3">{{ statusMessage }}</v-alert>
             </section>
             <form v-if="canUpload" class="booking-form mt-4" @submit.prevent="uploadLicense">
               <h2>Upload license image</h2>

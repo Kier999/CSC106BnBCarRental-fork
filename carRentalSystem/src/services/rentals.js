@@ -46,14 +46,36 @@ export async function findAvailableVehicles(pickup, returnDate) {
   return (data ?? []).map(normalizeVehicle)
 }
 
-export async function requestBooking(vehicleId, pickup, returnDate, renter) {
-  const { data, error } = await requireSupabase().rpc('submit_booking', {
+export async function calculateQuote(vehicleId, pickup, returnDate, destinations) {
+  const { data, error } = await requireSupabase().rpc('calculate_rental_quote', {
+    p_vehicle_id: vehicleId, p_start_date: pickup, p_end_date: returnDate,
+    p_destinations: destinations,
+  })
+  if (error) throw error
+  if (!data || !Array.isArray(data.daily_breakdown) || !Number.isFinite(Number(data.rental_total))) {
+    throw new Error('Rental price could not be calculated. Please try again.')
+  }
+  return data
+}
+
+export async function getBookingPricing(reference, passcode) {
+  const { data, error } = await requireSupabase().rpc('get_booking_pricing', {
+    p_reference: reference.trim().toUpperCase(), p_passcode: passcode.trim(),
+  })
+  if (error) throw error
+  return data ?? null
+}
+
+export async function requestBooking(vehicleId, pickup, returnDate, renter, destinations, expectedTotal) {
+  const { data, error } = await requireSupabase().rpc('submit_priced_booking', {
     p_vehicle_id: vehicleId,
     p_start_date: pickup,
     p_end_date: returnDate,
     p_full_name: renter.name.trim(),
     p_phone: renter.phone.trim(),
     p_email: renter.email.trim() || null,
+    p_destinations: destinations,
+    p_expected_total: expectedTotal,
   })
   if (error) throw error
   const result = Array.isArray(data) ? data[0] : data

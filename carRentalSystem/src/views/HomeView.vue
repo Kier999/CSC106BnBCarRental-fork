@@ -1,11 +1,65 @@
 <script setup>
 import { RouterLink } from 'vue-router'
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { listVehicles, formatRate } from '../services/rentals'
+import { clientRates, destinations } from '../data/clientRates'
+import { vehiclePhotos } from '../data/fleetPhotos'
+import VehiclePhoto from '../components/fleet/VehiclePhoto.vue'
+
+const logoUrl = import.meta.env.BASE_URL + 'brand/bnb-logo.webp'
+const heroUrl = import.meta.env.BASE_URL + 'brand/featured-pickup.jpg'
 
 const vehicles = ref([])
 const loading = ref(true)
 const error = ref('')
+const search = ref('')
+const vehicleType = ref('')
+const sortOrder = ref('name')
+const galleryOpen = ref(false)
+const galleryName = ref('')
+const galleryIndex = ref(0)
+const galleryFailed = ref(false)
+const gallery = computed(() => vehiclePhotos(galleryName.value))
+function openGallery(name) {
+  galleryName.value = name
+  galleryIndex.value = 0
+  galleryFailed.value = false
+  galleryOpen.value = true
+}
+function changePhoto(step) {
+  galleryFailed.value = false
+  const count = gallery.value.files.length
+  if (count) galleryIndex.value = (galleryIndex.value + step + count) % count
+}
+
+const vehicleTypes = computed(() =>
+  [...new Set(vehicles.value.map((vehicle) => vehicle.type).filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b)),
+)
+
+const visibleVehicles = computed(() => {
+  const term = search.value.trim().toLowerCase()
+  return vehicles.value
+    .filter((vehicle) =>
+      (!vehicleType.value || vehicle.type === vehicleType.value) &&
+      (!term || String(vehicle.name ?? '').toLowerCase().includes(term)),
+    )
+    .sort((a, b) => {
+      if (sortOrder.value === 'rate-asc') {
+        return a.dailyRate - b.dailyRate || a.name.localeCompare(b.name)
+      }
+      if (sortOrder.value === 'rate-desc') {
+        return b.dailyRate - a.dailyRate || a.name.localeCompare(b.name)
+      }
+      return a.name.localeCompare(b.name)
+    })
+})
+
+function resetFilters() {
+  search.value = ''
+  vehicleType.value = ''
+  sortOrder.value = 'name'
+}
 
 async function loadVehicles() {
   loading.value = true
@@ -27,11 +81,12 @@ onMounted(loadVehicles)
     <v-container class="landing-container">
       <header class="topbar">
         <RouterLink class="brand" to="/" aria-label="BnB Car Rental System home">
-          <span class="brand-mark" aria-hidden="true">B</span>
-          <span>BnB Car Rental System</span>
+          <img :src="logoUrl" class="brand-logo" alt="BnB Car Rental Services" width="220" height="88" />
         </RouterLink>
         <nav class="primary-nav" aria-label="Main navigation">
           <a class="nav-link" href="#fleet-heading">Vehicles</a>
+          <a class="nav-link" href="#rates-heading">Rates</a>
+          <a class="nav-link" href="#contact-heading">Contact</a>
           <RouterLink class="nav-link" :to="{ name: 'track-booking' }">Track booking</RouterLink>
           <v-btn class="nav-book" color="primary" variant="flat" :to="{ name: 'book-rental' }">
             Book a rental
@@ -41,16 +96,16 @@ onMounted(loadVehicles)
 
       <section class="hero" aria-labelledby="hero-heading">
         <div class="hero-copy">
-          <h1 id="hero-heading">Find the right car for <span>every journey.</span></h1>
+          <h1 id="hero-heading">Drive with <span>confidence.</span></h1>
           <p class="intro">
-            Choose your rental dates, find a car that fits your plans, and submit your booking online.
+            Rent a vehicle for your next trip from Butuan City. Explore the fleet, destination rates, and rental options.
           </p>
           <div class="actions">
             <v-btn class="action-button" color="primary" size="large" variant="flat"
               :to="{ name: 'book-rental' }">
               Book a rental
             </v-btn>
-            <v-btn class="action-button" color="primary" size="large" variant="outlined"
+            <v-btn class="action-button" color="white" size="large" variant="outlined"
               :to="{ name: 'track-booking' }">
               Track my booking
             </v-btn>
@@ -58,29 +113,17 @@ onMounted(loadVehicles)
           <p class="trust-note">Already booked? Keep your booking reference and passcode handy.</p>
         </div>
 
-        <div class="vehicle-card">
-          <div class="card-glow"></div>
-          <div class="vehicle-info">
-            <p class="vehicle-card-title">Your next ride.</p>
-          </div>
-          <div class="car-art" aria-hidden="true">
-            <div class="car-shadow"></div>
-            <div class="car-roof"></div>
-            <div class="car-body">
-              <div class="car-window"></div>
-              <div class="car-light"></div>
-            </div>
-            <div class="wheel wheel-left"></div>
-            <div class="wheel wheel-right"></div>
-          </div>
-        </div>
+        <figure class="vehicle-card">
+          <img :src="heroUrl" alt="Black Mitsubishi pickup from the client-supplied fleet photos"
+            width="2048" height="1536" fetchpriority="high" />
+        </figure>
       </section>
 
       <section class="fleet-section" aria-labelledby="fleet-heading">
         <div class="section-heading">
           <div>
-            <h2 id="fleet-heading">Our vehicles</h2>
-            <p class="fleet-note">Browse the fleet, then select your dates to check availability.</p>
+            <h2 id="fleet-heading">Demo vehicle listings</h2>
+            <p class="fleet-note">Explore client-listed models using one demo unit per model. Photos are examples, and actual stock is not yet confirmed. Filter the fleet or check rental dates.</p>
           </div>
           <v-btn color="primary" variant="text" :to="{ name: 'book-rental' }">
             Check rental dates
@@ -88,7 +131,7 @@ onMounted(loadVehicles)
         </div>
         <div v-if="loading" class="loading-grid" role="status" aria-live="polite">
           <p class="visually-hidden">Loading vehicles…</p>
-          <div v-for="n in 3" :key="n" class="vehicle-placeholder">
+          <div v-for="n in 4" :key="n" class="vehicle-placeholder">
             <v-skeleton-loader type="heading, paragraph, button" />
           </div>
         </div>
@@ -101,21 +144,111 @@ onMounted(loadVehicles)
           <p>Please check again later.</p>
           <v-btn color="primary" variant="outlined" @click="loadVehicles">Refresh vehicles</v-btn>
         </div>
-        <div v-else class="fleet-grid">
-          <article v-for="vehicle in vehicles" :key="vehicle.id" class="fleet-card">
-            <div class="fleet-card-body">
-              <span v-if="vehicle.type" class="vehicle-type">{{ vehicle.type }}</span>
-              <h3>{{ vehicle.name }}</h3>
-              <p v-if="vehicle.description" class="vehicle-description">{{ vehicle.description }}</p>
-              <p v-else class="vehicle-description">Check rental dates for availability.</p>
+        <div v-else>
+          <div class="fleet-controls" role="group" aria-label="Filter and sort vehicles">
+            <label class="fleet-field">
+              <span>Search vehicles</span>
+              <input v-model="search" type="search" placeholder="Vehicle name" />
+            </label>
+            <label class="fleet-field">
+              <span>Vehicle type</span>
+              <select v-model="vehicleType">
+                <option value="">All types</option>
+                <option v-for="type in vehicleTypes" :key="type" :value="type">{{ type }}</option>
+              </select>
+            </label>
+            <label class="fleet-field">
+              <span>Sort by</span>
+              <select v-model="sortOrder">
+                <option value="name">Name (A–Z)</option>
+                <option value="rate-asc">Base rate: low to high</option>
+                <option value="rate-desc">Base rate: high to low</option>
+              </select>
+            </label>
+          </div>
+          <div class="fleet-results">
+            <p role="status" aria-live="polite">
+              {{ visibleVehicles.length }} of {{ vehicles.length }} vehicles
+            </p>
+            <button
+              v-if="search || vehicleType || sortOrder !== 'name'"
+              type="button"
+              class="clear-filters"
+              @click="resetFilters"
+            >Clear filters</button>
+          </div>
+          <div v-if="!visibleVehicles.length" class="empty-state">
+            <h3>No matching vehicles</h3>
+            <p>Try another name or vehicle type.</p>
+            <v-btn color="primary" variant="outlined" @click="resetFilters">Show all vehicles</v-btn>
+          </div>
+          <div v-else class="fleet-grid">
+            <article v-for="vehicle in visibleVehicles" :key="vehicle.id" class="fleet-card">
+              <VehiclePhoto :name="vehicle.name" />
+              <div class="fleet-card-body">
+                <span v-if="vehicle.type" class="vehicle-type">{{ vehicle.type }}</span>
+                <h3>{{ vehicle.name }}</h3>
+                <p v-if="vehicle.description" class="vehicle-description">{{ vehicle.description }}</p>
+                <p v-else class="vehicle-description">Check rental dates for availability.</p>
+                <button v-if="vehiclePhotos(vehicle.name).files.length" type="button" class="photo-link"
+                  :aria-label="'View example photos of ' + vehicle.name" @click="openGallery(vehicle.name)">
+                  View {{ vehiclePhotos(vehicle.name).files.length }} photo{{ vehiclePhotos(vehicle.name).files.length === 1 ? '' : 's' }}
+                </button>
+              </div>
+              <div class="fleet-card-bottom">
+                <p class="fleet-rate">{{ formatRate(vehicle.dailyRate) }} <span>/ city-drive day*</span></p>
+                <v-btn color="primary" variant="outlined" block :to="{ name: 'book-rental', query: { vehicle: String(vehicle.id) } }"
+                  :aria-label="'Check rental dates for ' + vehicle.name">
+                  Check availability
+                </v-btn>
+              </div>
+            </article>
+          </div>
+        </div>
+        <p class="fleet-note">*City-drive base rates apply to the updated demo fleet. Select your daily destinations in booking for the complete price, including discounts, carwash and downpayment.</p>
+      </section>
+
+      <v-dialog v-model="galleryOpen" max-width="820" aria-label="Vehicle photo gallery">
+        <v-card class="gallery-dialog">
+          <v-card-title>{{ galleryName }} · example photos</v-card-title>
+          <v-card-text>
+            <p v-if="gallery.reference" class="gallery-reference">{{ gallery.reference }}</p>
+            <img v-if="gallery.files.length && !galleryFailed" class="gallery-image" :src="gallery.files[galleryIndex]"
+              :alt="gallery.reference || galleryName + ' example photo ' + (galleryIndex + 1)" @error="galleryFailed = true" />
+            <p v-else role="status" class="gallery-empty">This photo could not be loaded.</p>
+            <div v-if="gallery.files.length > 1" class="gallery-controls">
+              <v-btn variant="outlined" color="primary" @click="changePhoto(-1)">Previous</v-btn>
+              <span aria-live="polite">{{ galleryIndex + 1 }} of {{ gallery.files.length }}</span>
+              <v-btn variant="outlined" color="primary" @click="changePhoto(1)">Next</v-btn>
             </div>
-            <div class="fleet-card-bottom">
-              <p class="fleet-rate">{{ formatRate(vehicle.dailyRate) }} <span>/ day</span></p>
-              <v-btn color="primary" variant="outlined" block :to="{ name: 'book-rental' }"
-                :aria-label="'Check rental dates for ' + vehicle.name">
-                Check availability
-              </v-btn>
+          </v-card-text>
+          <v-card-actions><v-spacer /><v-btn color="primary" @click="galleryOpen = false">Close</v-btn></v-card-actions>
+        </v-card>
+      </v-dialog>
+
+      <section class="rate-section" aria-labelledby="rates-heading">
+        <div class="section-heading">
+          <div>
+            <h2 id="rates-heading">Rental rates by destination</h2>
+            <p class="fleet-note">Client-provided rates in Philippine pesos. Each rental day is priced by its destination. If several destinations are visited in one rental day, the highest applicable rate is used for that day.</p>
+          </div>
+        </div>
+        <div class="rate-grid">
+          <article v-for="category in clientRates" :key="category.category" class="rate-card">
+            <div class="rate-card-heading">
+              <h3>{{ category.category }}</h3>
+              <span v-if="category.seats">{{ category.seats }}</span>
+              <p>{{ category.models }}</p>
             </div>
+            <dl class="rate-detail">
+              <div v-for="(destination, index) in destinations" :key="destination">
+                <dt>{{ destination }}</dt><dd>{{ formatRate(category.rates[index]) }} / day</dd>
+              </div>
+              <div class="rate-extra"><dt>Carwash fee</dt><dd>{{ category.wash === null ? 'To confirm' : formatRate(category.wash) + ' / rental' }}</dd></div>
+              <div><dt>Downpayment</dt><dd>{{ formatRate(category.downpayment) }}</dd></div>
+            </dl>
+            <p v-if="category.discount" class="rate-discount">Save {{ formatRate(category.discount) }} per day when renting for 2 days or more.</p>
+            <p v-else class="rate-discount rate-discount-none">No multi-day discount.</p>
           </article>
         </div>
       </section>
@@ -138,8 +271,21 @@ onMounted(loadVehicles)
         </ol>
       </section>
 
+      <section class="contact-section" aria-labelledby="contact-heading">
+        <div>
+          <h2 id="contact-heading">Contact BnB Car Rental Services</h2>
+          <p>Laurente Bldg., J.C. Aquino Ave., New Society Village, Butuan City</p>
+          <a class="contact-link" href="https://maps.app.goo.gl/iJpnux11b8W3fv3s6?g_st=ic" target="_blank" rel="noopener noreferrer">Get directions on Google Maps ↗</a>
+        </div>
+        <div class="contact-actions">
+          <a class="contact-phone" href="tel:+639153343379"><span>Globe</span> 0915 334 3379</a>
+          <a class="contact-phone" href="tel:+639639697172"><span>TNT</span> 0963 969 7172</a>
+          <a class="contact-link" href="https://www.facebook.com/share/1Cg6M5CN3u/?mibextid=wwXIfr" target="_blank" rel="noopener noreferrer">Visit our Facebook page ↗</a>
+        </div>
+      </section>
+
       <footer class="site-footer">
-        <span class="footer-brand">BnB Car Rental System</span>
+        <span class="footer-brand">BnB Car Rental Services · Academic demo</span>
         <nav aria-label="Footer navigation">
           <RouterLink class="nav-link" :to="{ name: 'track-booking' }">Track booking</RouterLink>
           <RouterLink class="nav-link" :to="{ name: 'admin-login' }">Admin login</RouterLink>
@@ -152,7 +298,7 @@ onMounted(loadVehicles)
 <style scoped>
 .landing-page {
   min-height: 100vh;
-  background: radial-gradient(ellipse at 82% 12%, rgba(108, 92, 231, 0.09), transparent 36%), var(--color-background);
+  background: radial-gradient(ellipse at 82% 12%, rgba(189, 21, 33, 0.055), transparent 36%), var(--color-background);
   color: var(--color-text);
 }
 .landing-container {
@@ -180,17 +326,13 @@ onMounted(loadVehicles)
   letter-spacing: -0.02em;
   text-decoration: none;
 }
-.brand-mark {
-  display: grid;
-  flex: 0 0 38px;
-  width: 38px;
-  height: 38px;
-  place-items: center;
-  border-radius: 11px;
-  background: var(--color-primary);
-  color: white;
-  font-size: 1.1rem;
-  letter-spacing: 0;
+.brand-logo {
+  width: 214px;
+  height: 86px;
+  object-fit: cover;
+  object-position: center 51%;
+  border-radius: 6px;
+  background: #fff;
 }
 .primary-nav,
 .site-footer nav {
@@ -232,7 +374,11 @@ onMounted(loadVehicles)
   align-items: center;
   gap: clamp(28px, 5vw, 70px);
   min-height: 0;
-  padding: clamp(48px, 7vw, 92px) 0 clamp(48px, 6vw, 76px);
+  padding: clamp(32px, 5vw, 64px);
+  margin: 24px 0 54px;
+  border-radius: 22px;
+  background: linear-gradient(125deg, #18181b, #29292d);
+  color: #fff;
 }
 .hero-copy {
   min-width: 0;
@@ -245,11 +391,11 @@ h1 {
   letter-spacing: -0.06em;
   line-height: 1.07;
 }
-h1 span { color: var(--color-primary); }
+h1 span { color: #ff6770; }
 .intro {
   max-width: 460px;
   margin: 0;
-  color: var(--color-muted);
+  color: #e4e1e1;
   font-size: clamp(1rem, 1.7vw, 1.1rem);
   line-height: 1.75;
 }
@@ -262,127 +408,29 @@ h1 span { color: var(--color-primary); }
 .action-button { min-height: 48px; padding-inline: 20px; }
 .trust-note {
   margin: 20px 0 0;
-  color: var(--color-muted);
+  color: #cbc8c9;
   font-size: 0.86rem;
   line-height: 1.6;
 }
 .vehicle-card {
   position: relative;
   display: flex;
-  min-height: 370px;
-  flex-direction: column;
-  justify-content: center;
   overflow: hidden;
-  isolation: isolate;
-  padding: 32px;
-  border-radius: 26px;
-  background: linear-gradient(145deg, var(--color-card-start), var(--color-card-mid) 58%, var(--color-primary));
-  box-shadow: 0 22px 52px rgba(55, 48, 113, 0.18);
-  color: white;
+  margin: 0;
+  min-width: 0;
+  min-height: 310px;
+  border-radius: 14px;
+  background: #303033;
+  box-shadow: 0 20px 40px rgba(0,0,0,.24);
 }
-.card-glow {
-  position: absolute;
-  z-index: -1;
-  top: 40px;
-  right: -70px;
-  width: 300px;
-  height: 300px;
-  border: 1px solid rgba(255,255,255,0.12);
-  border-radius: 50%;
-  box-shadow: 0 0 0 34px rgba(255,255,255,0.035), 0 0 0 70px rgba(255,255,255,0.025);
+.vehicle-card > img {
+  display: block;
+  width: 100%;
+  height: auto;
+  object-fit: cover;
+  object-position: center;
+  aspect-ratio: 4 / 3;
 }
-.vehicle-info { position: relative; z-index: 1; }
-.vehicle-card-title {
-  margin: 0 0 12px;
-  font-size: clamp(1.6rem, 3vw, 2.2rem);
-  font-weight: 650;
-  letter-spacing: -0.045em;
-}
-.car-art {
-  position: relative;
-  height: 180px;
-  margin: 4px -8px 18px;
-}
-
-.car-shadow {
-  position: absolute;
-  right: 4%;
-  bottom: 17px;
-  left: 4%;
-  height: 20px;
-  border-radius: 50%;
-  background: rgba(16, 15, 36, 0.36);
-  filter: blur(8px);
-}
-
-.car-body {
-  position: absolute;
-  right: 4%;
-  bottom: 38px;
-  left: 4%;
-  height: 76px;
-  border: 1px solid rgba(255, 255, 255, 0.85);
-  border-radius: 48% 28% 22% 24% / 38% 38% 25% 28%;
-  background: linear-gradient(160deg, #f8f8ff, #c8c8e9);
-  box-shadow: inset 0 -12px 20px rgba(74, 69, 135, 0.16);
-}
-
-.car-roof {
-  position: absolute;
-  z-index: 1;
-  right: 22%;
-  bottom: 100px;
-  width: 46%;
-  height: 54px;
-  border: 1px solid rgba(255, 255, 255, 0.72);
-  border-bottom: 0;
-  border-radius: 70% 55% 0 0;
-  background: linear-gradient(145deg, #dedff7, #aaaedb);
-  transform: skewX(-12deg);
-}
-
-.car-window {
-  position: absolute;
-  top: 8px;
-  right: 17%;
-  left: 20%;
-  height: 27px;
-  border-radius: 60% 48% 10% 12%;
-  background: linear-gradient(135deg, #7d82ae, #414362);
-}
-
-.car-light {
-  position: absolute;
-  top: 27px;
-  right: 2px;
-  width: 18px;
-  height: 10px;
-  border-radius: 8px 3px 3px 8px;
-  background: #fff1bb;
-  box-shadow: 0 0 12px rgba(255, 241, 187, 0.6);
-}
-
-.wheel {
-  position: absolute;
-  z-index: 2;
-  bottom: 22px;
-  width: 48px;
-  height: 48px;
-  border: 8px solid #25253b;
-  border-radius: 50%;
-  background: #a7a9c5;
-  box-shadow: inset 0 0 0 3px #626480;
-}
-
-.wheel-left {
-  left: 20%;
-}
-
-.wheel-right {
-  right: 20%;
-}
-
-
 .fleet-section { padding: 0 0 52px; }
 .section-heading {
   display: flex;
@@ -408,9 +456,61 @@ h1 span { color: var(--color-primary); }
 .fleet-grid,
 .loading-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 18px;
   align-items: stretch;
+}
+.fleet-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: 16px;
+  padding: 20px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+}
+.fleet-field { display: flex; min-width: 0; flex-direction: column; gap: 7px; }
+.fleet-field > span { font-size: 0.82rem; color: var(--color-text); font-weight: 700; }
+.fleet-field > input,
+.fleet-field > select {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid #c4c2c2;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 0.9rem;
+  border-radius: 9px;
+}
+.fleet-field > select { appearance: auto; cursor: pointer; }
+.fleet-field > input:focus-visible,
+.fleet-field > select:focus-visible,
+.clear-filters:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+.fleet-results {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-height: 52px;
+  color: var(--color-muted);
+  font-size: 0.84rem;
+}
+.fleet-results p { margin: 0; }
+.clear-filters {
+  min-height: 40px;
+  padding: 4px 8px;
+  border-radius: 5px;
+  color: var(--color-primary);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .fleet-card,
 .vehicle-placeholder,
@@ -424,12 +524,12 @@ h1 span { color: var(--color-primary); }
 .fleet-card {
   display: flex;
   flex-direction: column;
-  padding: 24px;
-  box-shadow: 0 4px 16px rgba(41,39,72,0.04);
+  padding: 0;
+  box-shadow: 0 4px 16px rgba(26,26,31,0.04);
   transition: box-shadow 160ms ease, border-color 160ms ease;
 }
-.fleet-card:hover { border-color: var(--color-primary); box-shadow: 0 6px 22px rgba(41,39,72,0.09); }
-.fleet-card-body { flex: 1; min-width: 0; }
+.fleet-card:hover { border-color: var(--color-primary); box-shadow: 0 6px 22px rgba(26,26,31,0.09); }
+.fleet-card-body { flex: 1; min-width: 0; padding: 19px 18px 14px; }
 .vehicle-type {
   display: inline-block;
   padding: 4px 10px;
@@ -456,9 +556,14 @@ h1 span { color: var(--color-primary); }
 }
 .fleet-card-bottom {
   border-top: 1px solid var(--color-border);
-  margin-top: 24px;
-  padding-top: 16px;
+  margin: 0 18px;
+  padding: 16px 0 18px;
 }
+.photo-link { display: block; min-height: 40px; color: var(--color-primary); font-size: .83rem; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; text-align:left; }
+.photo-link:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+.gallery-image { display: block; width: 100%; max-height: 56vh; object-fit: contain; background: #f2f1ef; border-radius: 8px; }
+.gallery-reference, .gallery-empty { padding: 12px; color: var(--color-muted); font-size: .9rem; }
+.gallery-controls { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .fleet-rate {
   margin: 0 0 16px;
   color: var(--color-text);
@@ -471,6 +576,29 @@ h1 span { color: var(--color-primary); }
 .fleet-card :deep(.v-btn) { min-height: 42px; }
 .empty-state { text-align: center; padding: 36px 20px; }
 .empty-state p { color: var(--color-muted); margin: 10px 0 18px; }
+.rate-section { padding: 32px 0 46px; border-top: 1px solid var(--color-border); }
+.rate-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:18px; }
+.rate-card { display:flex; flex-direction:column; min-width:0; border:1px solid var(--color-border); background:var(--color-surface); border-radius:14px; padding:20px; }
+.rate-card-heading { min-height:104px; }
+.rate-card-heading h3 { font-size:1.2rem; font-weight:800; }
+.rate-card-heading span { color:var(--color-primary); font-weight:700; font-size:.85rem; }
+.rate-card-heading p { color:var(--color-muted); font-size:.83rem; line-height:1.5; margin:8px 0; }
+.rate-detail { margin:0; }
+.rate-detail > div { display:flex; justify-content:space-between; align-items:baseline; gap:8px; border-bottom:1px solid var(--color-border); padding:9px 0; font-size:.82rem; }
+.rate-detail dt { color:var(--color-muted); min-width:0; }
+.rate-detail dd { font-weight:750; text-align:right; white-space:nowrap; }
+.rate-detail .rate-extra { border-top:1px solid var(--color-border); margin-top:8px; }
+.rate-discount { margin:16px 0 0; background:var(--color-primary-soft); color:var(--color-primary); padding:9px 10px; border-radius:6px; font-size:.8rem; font-weight:650; line-height:1.5; }
+.rate-discount-none { background:var(--color-background); color:var(--color-muted); }
+.contact-section { display:grid; grid-template-columns:minmax(0,1.3fr) minmax(0,1fr); gap:26px; background:#202023; color:#fff; padding:32px; border-radius:14px; margin:0 0 32px; }
+.contact-section h2 { font-size:clamp(1.25rem,3vw,1.65rem); font-weight:750; line-height:1.3; }
+.contact-section p { margin:10px 0 18px; color:#e0dede; line-height:1.6; }
+.contact-actions { display:flex; flex-direction:column; align-items:flex-start; justify-content:center; gap:10px; min-width:0; }
+.contact-link { color:#ffb5b8; text-decoration:underline; text-underline-offset:3px; font-size:.9rem; font-weight:650; }
+.contact-phone { color:#fff; text-decoration:none; font-weight:700; line-height:1.5; }
+.contact-phone span { display:inline-block; color:#ffb5b8; width:60px; font-size:.84rem; }
+.contact-phone:hover,.contact-link:hover { text-decoration:underline; }
+.contact-section a:focus-visible { outline:2px solid #fff; outline-offset:4px; }
 .how-section { padding: 32px 0 48px; border-top: 1px solid var(--color-border); }
 .how-grid {
   display: grid;
@@ -500,19 +628,23 @@ h1 span { color: var(--color-primary); }
   clip-path: inset(50%);
   white-space: nowrap;
 }
-@media (max-width: 960px) {
+@media (max-width: 1060px) {
   .fleet-grid, .loading-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .vehicle-card { min-height: 340px; padding: 24px; }
+}
+@media (max-width: 960px) {
+  .rate-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
 @media (max-width: 760px) {
   .landing-container { padding: 18px 22px 0; }
   .topbar { align-items: flex-start; }
   .primary-nav { width: 100%; gap: 10px 16px; }
   .primary-nav .nav-book { margin-left: auto; }
-  .hero { grid-template-columns: 1fr; gap: 28px; padding: 48px 0; }
+  .hero { grid-template-columns: 1fr; gap: 28px; padding: 32px; margin-bottom: 36px; }
   .hero-copy { max-width: 100%; }
-  .vehicle-card { min-height: 295px; border-radius: 20px; }
-  .car-art { height: 164px; max-width: 440px; width: 100%; align-self: center; }
+  .vehicle-card { min-height: 0; }
+  .contact-section { grid-template-columns:1fr; padding:24px; }
+  .fleet-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fleet-field:first-child { grid-column: 1 / -1; }
   .fleet-section { padding-bottom: 36px; }
   .how-section { padding: 28px 0 36px; }
   .how-grid { grid-template-columns: 1fr; gap: 20px; }
@@ -522,13 +654,18 @@ h1 span { color: var(--color-primary); }
   .nav-link { font-size: 0.84rem; }
   .primary-nav { gap: 8px 12px; }
   .primary-nav .nav-book { display: none; }
-  .hero { padding-top: 36px; }
+  .hero { padding:24px; margin-top:18px; }
+  .brand-logo { width:190px; height:78px; }
+  .rate-grid { grid-template-columns:1fr; }
+  .rate-card-heading { min-height:0; }
   h1 { font-size: clamp(2.35rem, 10vw, 3.3rem); }
   .actions { flex-direction: column; gap: 10px; }
   .action-button { width: 100%; }
-  .vehicle-card { min-height: 270px; padding: 20px; }
+  .vehicle-card { min-height: 0; }
   .fleet-grid, .loading-grid { grid-template-columns: 1fr; gap: 14px; }
-  .fleet-card { padding: 20px; }
+  .fleet-controls { grid-template-columns: 1fr; gap: 12px; padding: 16px; }
+  .fleet-field > input, .fleet-field > select { font-size: 1rem; }
+  .fleet-card { padding: 0; }
   .section-heading { align-items: flex-start; }
   .site-footer { align-items: flex-start; flex-direction: column; }
 }

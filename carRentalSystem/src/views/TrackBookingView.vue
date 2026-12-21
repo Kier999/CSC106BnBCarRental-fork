@@ -1,6 +1,8 @@
 <script setup>
+import BrandLogo from '../components/brand/BrandLogo.vue'
 import { computed, ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
+import PriceBreakdown from '../components/booking/PriceBreakdown.vue'
 import { trackBooking, formatDate, formatRate } from '../services/rentals'
 import { canSubmitPayment, getPaymentContext, preparePaymentNavigation } from '../services/payments'
 import { canSubmitLicense, getDriverLicenseContext, prepareLicenseNavigation } from '../services/licenses'
@@ -18,6 +20,63 @@ const canUploadLicense = computed(() => canSubmitLicense(license.value))
 const paymentError = ref('')
 const canPay = computed(() => canSubmitPayment(payment.value))
 const error = ref('')
+const nextStep = computed(() => {
+  if (!result.value || loading.value) return null
+  const status = payment.value?.booking_status ?? result.value.booking_status
+  const documentStatus = license.value?.verification_status
+  const paymentStatus = payment.value?.payment_status
+
+  if (status === 'Confirmed') return {
+    type: 'success', title: 'Booking confirmed',
+    text: 'Your booking and downpayment have been verified. For a real rental, the remaining balance would be paid at pickup.',
+  }
+  if (status === 'Rejected') return {
+    type: 'error', title: 'Booking not approved',
+    text: 'The administrator rejected this request. Contact BnB if you need clarification or want to make a new request.',
+  }
+  if (status === 'Expired') return {
+    type: 'warning', title: 'Payment deadline expired',
+    text: 'This booking is no longer eligible for payment submission. Contact BnB or make a new request.',
+  }
+  if (status === 'Pending') {
+    if (licenseError.value || !license.value) return {
+      type: 'warning', title: 'Booking awaiting review',
+      text: 'Your booking is not confirmed. Check the booking again to retrieve the license status. Do not submit payment before approval.',
+    }
+    if (documentStatus === 'Verified') return {
+      type: 'info', title: 'License verified — wait for booking approval',
+      text: 'The administrator has verified your license. Wait for the booking status to become Approved before proceeding to payment. Check this page again later.',
+    }
+    if (documentStatus === 'Submitted') return {
+      type: 'info', title: 'Waiting for license verification',
+      text: 'The administrator must verify your license and approve the booking. You do not need to upload it again. Check this page later. Do not submit payment yet.',
+    }
+    return {
+      type: 'warning', title: documentStatus === 'Rejected' ? 'License review unsuccessful' : 'Driver’s license required',
+      text: documentStatus === 'Rejected'
+        ? 'Resubmit a fictional sample license for administrator review. Your booking is still pending.'
+        : 'Upload a fictional sample license below so the administrator can review your request. Your booking is still pending.',
+    }
+  }
+  if (status === 'Approved') {
+    if (paymentStatus === 'Submitted') return {
+      type: 'info', title: 'Waiting for downpayment verification',
+      text: 'Your receipt is awaiting administrator review. Do not submit another receipt. Check this page later for the Confirmed status.',
+    }
+    if (canPay.value) return {
+      type: 'success', title: paymentStatus === 'Rejected' ? 'Booking approved — receipt needs resubmission' : 'Booking approved — downpayment required',
+      text: 'Use the payment option below to submit a fictional receipt within the displayed deadline. Your booking is confirmed only after the administrator verifies it. Do not send real money.',
+    }
+    return {
+      type: 'warning', title: 'Booking approved — payment not yet available',
+      text: 'Check this page again or contact BnB if you cannot access the payment option. Do not send money outside the demo.',
+    }
+  }
+  return {
+    type: 'info', title: 'Check your booking status',
+    text: 'Review the current status below. Contact BnB if you need clarification.',
+  }
+})
 
 function clearResult() {
   result.value = null
@@ -90,8 +149,7 @@ function formatDeadline(value) {
     <v-container class="booking-container">
       <header class="booking-header">
         <RouterLink class="booking-brand" to="/" aria-label="BnB Car Rental System home">
-          <span class="booking-brand-mark">B</span>
-          <span>BnB Car Rental System</span>
+          <BrandLogo />
         </RouterLink>
         <RouterLink class="booking-back-link" to="/">Back to home</RouterLink>
       </header>
@@ -131,6 +189,9 @@ function formatDeadline(value) {
           </v-alert>
           <section v-if="result" class="review-section mt-5" aria-live="polite">
             <h3>Booking details</h3>
+            <v-alert v-if="nextStep" :type="nextStep.type" :title="nextStep.title" variant="tonal" class="mt-3 mb-4">
+              {{ nextStep.text }}
+            </v-alert>
             <dl class="review-details">
               <div><dt>Reference</dt><dd>{{ result.booking_reference }}</dd></div>
               <div><dt>Vehicle</dt><dd>{{ result.vehicle_name }}</dd></div>
@@ -144,25 +205,28 @@ function formatDeadline(value) {
                 <div v-if="payment.rental_total != null"><dt>Rental total</dt><dd>{{ formatRate(payment.rental_total) }}</dd></div>
               </template>
             </dl>
-            <v-alert v-if="licenseError" type="error" variant="tonal" class="mt-4">{{ licenseError }}</v-alert>
-            <v-alert v-if="license?.verification_status === 'Submitted' && result.booking_status === 'Pending'" type="info" variant="tonal" class="mt-4">
-              Your license document is awaiting administrator review.
+            <PriceBreakdown v-if="payment?.pricing_snapshot" :quote="payment.pricing_snapshot" compact />
+            <v-alert v-if="payment && !payment.pricing_snapshot" type="info" variant="tonal" class="mt-4">
+              Legacy demo booking: the original saved rental rate is preserved.
             </v-alert>
+            <v-alert v-if="licenseError" type="error" variant="tonal" class="mt-4">{{ licenseError }}</v-alert>
             <div v-if="canUploadLicense" class="booking-actions">
               <v-btn color="primary" size="large" :disabled="loading" @click="proceedToLicense">
                 {{ license.verification_status === 'Rejected' ? 'Resubmit driver license' : 'Upload driver license' }}
               </v-btn>
             </div>
             <v-alert v-if="paymentError" type="error" variant="tonal" class="mt-4">{{ paymentError }}</v-alert>
-            <v-alert v-if="payment?.payment_status === 'Submitted'" type="info" variant="tonal" class="mt-4">
-              Your payment receipt is awaiting administrator verification.
-            </v-alert>
             <p v-if="payment?.booking_status === 'Approved' && payment.rental_total == null" class="privacy-note mt-4">
               No saved rental price is available. Ask the administrator before paying.
             </p>
             <div v-if="canPay" class="booking-actions">
               <v-btn color="primary" size="large" :disabled="loading" @click="proceedToPayment">
                 Proceed to Payment
+              </v-btn>
+            </div>
+            <div class="booking-actions">
+              <v-btn color="primary" variant="outlined" :loading="loading" :disabled="loading" @click="findBooking">
+                Refresh booking status
               </v-btn>
             </div>
           </section>

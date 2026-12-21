@@ -1,6 +1,8 @@
 <script setup>
+import BrandLogo from '../components/brand/BrandLogo.vue'
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
+import PriceBreakdown from '../components/booking/PriceBreakdown.vue'
 import { formatRate } from '../services/rentals'
 import {
   getPaymentContext, takePaymentCredentials, canSubmitPayment,
@@ -20,16 +22,16 @@ const amount = ref('')
 const transactionReference = ref('')
 const proof = ref(null)
 const fileInput = ref(null)
-const qrPath = import.meta.env.VITE_GCASH_QR_PATH || ''
-const qrUnavailable = ref(false)
+// Academic demo: do not display a live receiving QR or ask for real transfers.
 const canPay = computed(() => canSubmitPayment(context.value))
 
 const unavailableReason = computed(() => {
   if (!context.value || canPay.value) return ''
-  if (context.value.payment_status === 'Submitted') return 'Payment receipt submitted. Wait for the administrator to review it.'
+  if (context.value.payment_status === 'Submitted') return 'Your receipt is awaiting administrator verification. Do not submit another receipt. Check booking tracking later for confirmation.'
   if (context.value.payment_status === 'Verified' || context.value.booking_status === 'Confirmed') return 'This booking has a verified downpayment.'
   if (context.value.booking_status === 'Expired') return 'The payment deadline has expired.'
-  if (context.value.booking_status !== 'Approved') return 'Only approved bookings can submit payments.'
+  if (context.value.booking_status === 'Pending') return 'Wait for the administrator to verify your license and approve the booking before submitting a demo downpayment receipt.'
+  if (context.value.booking_status !== 'Approved') return 'This booking is not approved for payment. Check your booking status for the next action.'
   if (context.value.rental_total == null) return 'This booking has no saved rental price. Ask the administrator before paying.'
   return 'This booking is not eligible for payment submission.'
 })
@@ -61,6 +63,7 @@ async function loadContext({ clear = true } = {}) {
       contextError.value = 'Booking not found. Check your reference and passcode.'
     } else {
       context.value = result
+      if (result.pricing_snapshot) amount.value = String(result.pricing_snapshot.required_downpayment)
     }
   } catch (error) {
     context.value = null
@@ -99,6 +102,11 @@ async function submitPayment() {
     paymentError.value = 'Enter a positive amount no greater than the rental total, with at most two decimal places.'
     return
   }
+  if (context.value.pricing_snapshot &&
+      Number(amountText) !== Number(context.value.pricing_snapshot.required_downpayment)) {
+    paymentError.value = 'The payment must equal the required downpayment.'
+    return
+  }
   if (!/^[A-Za-z0-9-]{3,100}$/.test(refText)) {
     paymentError.value = 'Enter a valid GCash transaction reference.'
     return
@@ -118,7 +126,7 @@ async function submitPayment() {
     })
     // Prevent a duplicate submission even if the status refresh fails.
     context.value = { ...context.value, payment_status: 'Submitted' }
-    notice.value = 'Receipt submitted successfully. Your booking remains Approved until an administrator verifies the payment.'
+    notice.value = 'Receipt submitted successfully. Please wait for administrator verification. Your booking remains Approved, not Confirmed, until the receipt has been verified. Check booking tracking again later.'
     amount.value = ''
     transactionReference.value = ''
     proof.value = null
@@ -142,8 +150,7 @@ onMounted(() => {
     <v-container class="booking-container">
       <header class="booking-header">
         <RouterLink class="booking-brand" to="/" aria-label="BnB Car Rental System home">
-          <span class="booking-brand-mark">B</span>
-          <span>BnB Car Rental System</span>
+          <BrandLogo />
         </RouterLink>
         <RouterLink class="booking-back-link" :to="{ name: 'track-booking' }">Back to booking tracking</RouterLink>
       </header>
@@ -187,13 +194,17 @@ onMounted(() => {
                 <div><dt>Vehicle</dt><dd>{{ context.vehicle_name }}</dd></div>
                 <div><dt>Booking status</dt><dd>{{ context.booking_status }}</dd></div>
                 <div><dt>Payment status</dt><dd><v-chip size="small" color="primary" variant="tonal">{{ context.payment_status || 'Not submitted' }}</v-chip></dd></div>
-                <div><dt>Daily rate</dt><dd>{{ context.rental_rate == null ? '—' : formatRate(context.rental_rate) }}</dd></div>
+                <div v-if="!context.pricing_snapshot"><dt>Original demo daily rate</dt><dd>{{ context.rental_rate == null ? '—' : formatRate(context.rental_rate) }}</dd></div>
                 <div><dt>Rental total</dt><dd>{{ context.rental_total == null ? '—' : formatRate(context.rental_total) }}</dd></div>
                 <div><dt>Deadline</dt><dd>{{ paymentDeadlineLabel(context.payment_deadline) }}</dd></div>
               </dl>
             </section>
 
-            <v-alert v-if="unavailableReason" type="info" variant="tonal" class="mt-4">
+            <PriceBreakdown v-if="context.pricing_snapshot" :quote="context.pricing_snapshot" compact />
+            <v-alert v-else type="info" variant="tonal" class="mt-4">
+              Legacy demo booking. This request predates destination-based pricing.
+            </v-alert>
+            <v-alert v-if="unavailableReason" type="info" title="What happens next" variant="tonal" class="mt-4">
               {{ unavailableReason }}
             </v-alert>
 
@@ -202,16 +213,15 @@ onMounted(() => {
                 <h2>Pay with GCash</h2>
                 <v-alert type="warning" variant="tonal" class="mb-4">
                   Test version — do not transfer real money or upload actual payment receipts.
-                  The business must confirm its receiving account, downpayment amount, and receipt retention policy before launch.
+                  The business must confirm its receiving account and receipt retention policy before launch.
                 </v-alert>
-                <div v-if="qrPath && !qrUnavailable" class="qr-card">
-                  <img :src="qrPath" alt="Business-provided GCash QR code" @error="qrUnavailable = true" />
-                </div>
-                <div v-else class="qr-placeholder">Business GCash QR code not configured</div>
+                <div class="qr-placeholder">Live payment QR is disabled in the academic demo.</div>
                 <ol class="payment-steps">
-                  <li>For the live system, pay the confirmed amount using the business-approved GCash QR.</li>
-                  <li>Save the GCash transaction reference and receipt image.</li>
-                  <li>For this test, use a fictional amount, reference, and sample image below.</li>
+                  <li v-if="context.pricing_snapshot">For testing, use the required downpayment shown above.</li>
+                  <li v-else>For this legacy demo booking, enter a fictional payment amount.</li>
+                  <li>Enter a fictional transaction reference and upload a sample receipt image.</li>
+                  <li v-if="context.pricing_snapshot">Wait for administrator verification. The remaining balance is due at vehicle pickup.</li>
+                  <li v-else>Wait for administrator verification.</li>
                 </ol>
               </section>
 
@@ -219,7 +229,8 @@ onMounted(() => {
                 <h2>Submit payment proof</h2>
                 <v-text-field
                   v-model="amount" label="Amount paid (₱)" type="number" variant="outlined"
-                  min="0.01" step="0.01" :max="context.rental_total" required :disabled="submitting || loading"
+                  min="0.01" step="0.01" :max="context.rental_total" required
+                  :readonly="Boolean(context.pricing_snapshot)" :disabled="submitting || loading"
                 />
                 <v-text-field
                   v-model="transactionReference" label="GCash transaction reference" variant="outlined"

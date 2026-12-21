@@ -10,21 +10,64 @@ import './assets/styles/tokens.css'
 import './assets/styles/admin.css'
 import './assets/styles/booking.css'
 import { createVuetify } from 'vuetify'
-import * as components from 'vuetify/components'
+// Register only the Vuetify components used by our screens.
+import {
+  VAlert,
+  VApp,
+  VBtn,
+  VCard,
+  VCardActions,
+  VCardText,
+  VCardTitle,
+  VChip,
+  VCombobox,
+  VContainer,
+  VDialog,
+  VForm,
+  VMain,
+  VProgressLinear,
+  VSelect,
+  VSkeletonLoader,
+  VSpacer,
+  VSwitch,
+  VTextField,
+  VTextarea,
+} from 'vuetify/components'
 import * as directives from 'vuetify/directives'
 
 
 
 const app = createApp(App)
 const vuetify = createVuetify({
-  components,
+  components: {
+  VAlert,
+  VApp,
+  VBtn,
+  VCard,
+  VCardActions,
+  VCardText,
+  VCardTitle,
+  VChip,
+  VCombobox,
+  VContainer,
+  VDialog,
+  VForm,
+  VMain,
+  VProgressLinear,
+  VSelect,
+  VSkeletonLoader,
+  VSpacer,
+  VSwitch,
+  VTextField,
+  VTextarea,
+  },
   directives,
   theme: {
     defaultTheme: 'light',
     themes: {
       light: {
         colors: {
-          primary: '#6658d3',
+          primary: '#bd1521',
         },
         variables: {
           'font-body': '"Montserrat", sans-serif',

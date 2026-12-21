@@ -1,4 +1,5 @@
 <script setup>
+import BrandLogo from '../components/brand/BrandLogo.vue'
 import { ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import { signInAdmin } from '../services/adminAuth'
@@ -37,11 +38,8 @@ async function handleLogin() {
     <v-container class="admin-container">
       <header class="admin-topbar">
         <RouterLink class="admin-brand" to="/">
-          <span class="admin-brand-mark">B</span>
-          <span>
-            BnB Car Rental System
-            <span class="admin-brand-suffix">ADMIN</span>
-          </span>
+          <BrandLogo />
+          <span class="admin-brand-suffix">ADMIN</span>
         </RouterLink>
 
         <RouterLink class="admin-topbar-link" to="/">

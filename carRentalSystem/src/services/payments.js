@@ -1,4 +1,5 @@
 import { requireSupabase } from '../supabase'
+import { getBookingPricing } from './rentals'
 
 // Transfer credentials between routes in memory only. Nothing is stored in the URL
 // or localStorage; a refresh prompts the customer to enter the credentials again.
@@ -20,7 +21,15 @@ export async function getPaymentContext(reference, passcode) {
     p_passcode: passcode.trim(),
   })
   if (error) throw error
-  return Array.isArray(data) ? data[0] ?? null : data ?? null
+  const context = Array.isArray(data) ? data[0] ?? null : data ?? null
+  if (!context) return null
+  const pricing = await getBookingPricing(reference, passcode)
+  if (pricing && (Number(pricing.rental_total) !== Number(context.rental_total) ||
+      !Number.isFinite(Number(pricing.required_downpayment)) ||
+      Number(pricing.required_downpayment) <= 0)) {
+    throw new Error('The saved payment amount could not be verified. Contact the administrator.')
+  }
+  return { ...context, pricing_snapshot: pricing }
 }
 
 export function canSubmitPayment(context, now = Date.now()) {
