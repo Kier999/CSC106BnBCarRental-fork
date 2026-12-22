@@ -8,13 +8,14 @@ import PriceBreakdown from '../components/booking/PriceBreakdown.vue'
 import AdminRecordFilters from '../components/fleet/AdminRecordFilters.vue'
 import { formatDate, formatRate } from '../services/rentals'
 import { formatBookingTimestamp } from '../data/bookingTime'
+import { deleteTerminalBookings, listQueuedProofs, cleanQueuedProofs } from '../services/bookingDeletion'
 
 const router = useRouter()
 const signingOut = ref(false)
 const logoutError = ref('')
 
 async function handleLogout() {
-  if (signingOut.value) return
+  if (signingOut.value || deleteBusy.value) return
   signingOut.value = true
   logoutError.value = ''
   closeReceipt()
@@ -47,6 +48,12 @@ const loadingBookings = ref(false)
 const reviewingId = ref(null)
 const bookingError = ref('')
 const bookingNotice = ref('')
+const selectedDeleteIds = ref([])
+const deletingBookings = ref(false)
+const cleanupRunning = ref(false)
+const cleanupPending = ref(0)
+const cleanupWarning = ref('')
+const deleteBusy = computed(() => deletingBookings.value || cleanupRunning.value)
 const payments = ref([])
 const loadingPayments = ref(false)
 const reviewingPaymentId = ref(null)
@@ -98,6 +105,83 @@ const documentStatuses = computed(() => statuses(licenses.value, ['Submitted', '
 const visibleBookings = computed(() => bookings.value.filter(row =>
   (!bookingFilter.value || row.status === bookingFilter.value) &&
   matchesSearch(bookingSearch.value, row.id, row.reference, row.customer, row.vehicle, row.dates, row.status, formatBookingTimestamp(row.requestedAt))))
+// Only terminal requests are selectable. The database rechecks status,
+// administrator membership, and payment evidence inside the deletion transaction.
+function canDeleteBooking(booking) {
+  return ['Rejected', 'Expired'].includes(booking.status)
+}
+const deleteCandidates = computed(() => visibleBookings.value.filter(canDeleteBooking))
+const selectedVisibleBookings = computed(() =>
+  deleteCandidates.value.filter(booking => selectedDeleteIds.value.includes(booking.id)))
+watch([bookingSearch, bookingFilter], () => { selectedDeleteIds.value = [] })
+
+function toggleDeleteSelection(booking, checked) {
+  if (deleteBusy.value || !canDeleteBooking(booking)) return
+  if (!checked) {
+    selectedDeleteIds.value = selectedDeleteIds.value.filter(id => id !== booking.id)
+  } else if (selectedDeleteIds.value.length < 50 && !selectedDeleteIds.value.includes(booking.id)) {
+    selectedDeleteIds.value = [...selectedDeleteIds.value, booking.id]
+  }
+}
+
+async function refreshCleanupQueue() {
+  try {
+    cleanupPending.value = (await listQueuedProofs()).length
+    if (!cleanupPending.value) cleanupWarning.value = ''
+  } catch {
+    cleanupWarning.value = 'Proof cleanup status could not be loaded. Use Retry proof cleanup after checking the connection.'
+  }
+}
+
+async function retryProofCleanup() {
+  if (cleanupRunning.value) return
+  cleanupRunning.value = true
+  cleanupWarning.value = ''
+  try {
+    const { remaining, failure } = await cleanQueuedProofs()
+    cleanupPending.value = remaining
+    if (remaining || failure) {
+      cleanupWarning.value = 'Some proof files may still need cleanup. Retry proof cleanup; database deletions will not be repeated.'
+    }
+  } catch {
+    cleanupWarning.value = 'Unable to finish deleting proof files. Use Retry proof cleanup; pending files are preserved in the cleanup queue.'
+  } finally {
+    cleanupRunning.value = false
+  }
+}
+
+async function removeBookings(rows) {
+  if (deleteBusy.value || loadingBookings.value || reviewingId.value !== null ||
+      reviewingPaymentId.value !== null || reviewingLicenseId.value !== null ||
+      !rows.length || rows.length > 50 || !rows.every(canDeleteBooking)) return
+  const refs = rows.slice(0, 8).map(row => row.reference).join(', ')
+  const extra = rows.length > 8 ? ' and ' + (rows.length - 8) + ' more' : ''
+  if (!window.confirm(
+    'Permanently delete ' + rows.length + ' booking(s): ' + refs + extra +
+    '?\n\nCustomer details, license submissions, rejected payments and their proof files will be removed. ' +
+    'Requests with unresolved payment evidence will be blocked. This cannot be undone.',
+  )) return
+
+  deletingBookings.value = true
+  bookingError.value = ''
+  bookingNotice.value = ''
+  try {
+    const count = await deleteTerminalBookings(rows.map(row => row.id))
+    bookingNotice.value = count === 1 ? 'Booking deleted.' : count + ' bookings deleted.'
+    selectedDeleteIds.value = []
+    closeReceipt()
+    closeLicense()
+    await retryProofCleanup()
+    await Promise.all([loadBookings(), loadLicenses(), loadPayments()])
+  } catch (error) {
+    const message = error.message || 'Deletion could not be verified. Refresh before trying again.'
+    await Promise.all([loadBookings(), loadLicenses(), loadPayments(), refreshCleanupQueue()])
+    bookingError.value = message
+  } finally {
+    deletingBookings.value = false
+  }
+}
+
 const visibleFleet = computed(() => vehicles.value.filter(row =>
   (!fleetFilter.value || fleetFilter.value === (row.isActive ? 'Active' : 'Inactive')) &&
   matchesSearch(fleetSearch.value, row.id, row.name, row.type, row.description, row.dailyRate)))
@@ -198,7 +282,7 @@ async function loadBookings() {
 }
 
 async function reviewBooking(bookingId, action) {
-  if (reviewingId.value !== null || loadingBookings.value) return
+  if (reviewingId.value !== null || loadingBookings.value || deleteBusy.value) return
   const chosenBooking = bookings.value.find((booking) => booking.id === bookingId)
   if (action === 'Approved' && (!chosenBooking || licenseStatus(chosenBooking.reference) !== 'Verified')) {
     bookingError.value = 'Verify the driver license before approving this booking.'
@@ -230,7 +314,7 @@ async function reviewBooking(bookingId, action) {
   }
 }
 
-onMounted(() => { loadBookings(); loadLicenses() })
+onMounted(() => { loadBookings(); loadLicenses(); refreshCleanupQueue() })
 
 async function loadVehicles() {
   if (loadingVehicles.value) return
@@ -256,9 +340,10 @@ async function loadVehicles() {
 }
 
 function selectSection(sectionId) {
+  if (deleteBusy.value) return
   activeSection.value = sectionId
   if (sectionId === 'fleet') loadVehicles()
-  if (sectionId === 'bookings') { loadBookings(); loadLicenses() }
+  if (sectionId === 'bookings') { loadBookings(); loadLicenses(); refreshCleanupQueue() }
   if (sectionId === 'payments') loadPayments()
   if (sectionId === 'licenses') loadLicenses()
 }
@@ -424,7 +509,7 @@ function canVerifyPayment(payment) {
 
 async function reviewPayment(action) {
   const payment = selectedPayment.value
-  if (!payment || payment.status !== 'Submitted' || reviewingPaymentId.value !== null) return
+  if (!payment || payment.status !== 'Submitted' || reviewingPaymentId.value !== null || deleteBusy.value) return
   receiptError.value = ''
   if (action === 'Verified' && (!receiptUrl.value || !canVerifyPayment(payment))) {
     receiptError.value = 'Review the receipt and check that the payment deadline has not expired.'
@@ -545,7 +630,7 @@ function canReviewLicense(document) {
 
 async function reviewLicense(action) {
   const document = selectedLicense.value
-  if (!canReviewLicense(document) || reviewingLicenseId.value !== null || licenseLoading.value) return
+  if (!canReviewLicense(document) || reviewingLicenseId.value !== null || licenseLoading.value || deleteBusy.value) return
   licenseImageError.value = ''
   if (action === 'Verified' && !licenseUrl.value) {
     licenseImageError.value = 'View the document before verifying it.'
@@ -594,7 +679,7 @@ async function reviewLicense(action) {
           color="primary"
           variant="outlined"
           :loading="signingOut"
-          :disabled="signingOut"
+          :disabled="signingOut || deleteBusy"
           @click="handleLogout"
         >
           Sign out
@@ -620,6 +705,7 @@ async function reviewLicense(action) {
             v-for="section in sections"
             :key="section.id"
             :aria-pressed="activeSection === section.id"
+            :disabled="deleteBusy"
             :class="{ 'section-link-active': activeSection === section.id }"
             class="section-link"
             type="button"
@@ -649,8 +735,8 @@ async function reviewLicense(action) {
                 variant="outlined"
                 size="small"
                 :loading="loadingBookings"
-                :disabled="loadingBookings || reviewingId !== null"
-                @click="() => { loadBookings(); loadLicenses() }"
+                :disabled="loadingBookings || reviewingId !== null || deleteBusy"
+                @click="() => { selectedDeleteIds = []; loadBookings(); loadLicenses(); refreshCleanupQueue() }"
               >
                 Refresh
               </v-btn>
@@ -672,6 +758,32 @@ async function reviewLicense(action) {
           <AdminRecordFilters v-if="!loadingBookings && bookings.length" v-model:search="bookingSearch"
             v-model:status="bookingFilter" :statuses="bookingStatuses" placeholder="Booking reference, customer, vehicle"
             status-label="Status" :count="visibleBookings.length" :total="bookings.length" />
+          <v-alert v-if="cleanupWarning || cleanupPending" type="warning" variant="tonal" class="mb-3">
+            {{ cleanupWarning || 'Uploaded proof files are waiting for cleanup.' }}
+            <v-btn class="mt-2" color="primary" variant="outlined" size="small"
+              :loading="cleanupRunning" :disabled="deleteBusy" @click="retryProofCleanup">
+              Retry proof cleanup
+            </v-btn>
+          </v-alert>
+          <div v-if="deleteCandidates.length && !loadingBookings" class="booking-delete-toolbar">
+            <div>
+              <strong>Remove old requests</strong>
+              <small class="d-block payment-secondary">Select up to 50 rejected or expired bookings. Unresolved payment evidence blocks deletion.</small>
+            </div>
+            <div class="d-flex flex-wrap align-center ga-2">
+              <v-btn size="small" variant="outlined" color="primary" :disabled="deleteBusy"
+                @click="selectedDeleteIds = deleteCandidates.slice(0, 50).map(row => row.id)">
+                Select eligible shown
+              </v-btn>
+              <v-btn size="small" variant="text" :disabled="deleteBusy || !selectedVisibleBookings.length"
+                @click="selectedDeleteIds = []">Clear selection</v-btn>
+              <v-btn size="small" color="error" variant="outlined" :loading="deletingBookings"
+                :disabled="deleteBusy || reviewingId !== null || !selectedVisibleBookings.length"
+                @click="removeBookings(selectedVisibleBookings)">
+                Delete selected ({{ selectedVisibleBookings.length }})
+              </v-btn>
+            </div>
+          </div>
           <v-progress-linear v-if="loadingBookings" indeterminate color="primary" />
           <p v-else-if="!bookingError && !bookings.length" class="my-4">
             No booking requests found.
@@ -737,7 +849,7 @@ async function reviewLicense(action) {
                         <v-btn
                           v-if="licenseStatus(booking.reference) === 'Submitted'"
                           color="primary" size="small" variant="outlined" class="mt-2"
-                          :disabled="reviewingLicenseId !== null || loadingLicenses || reviewingId !== null"
+                          :disabled="deleteBusy || reviewingLicenseId !== null || loadingLicenses || reviewingId !== null"
                           @click="reviewSubmittedLicense(booking.reference)"
                         >
                           Review license
@@ -747,7 +859,7 @@ async function reviewLicense(action) {
                         color="primary"
                         size="small"
                         variant="text"
-                        :disabled="reviewingId !== null || loadingBookings || licenseStatus(booking.reference) !== 'Verified'"
+                        :disabled="deleteBusy || reviewingId !== null || loadingBookings || licenseStatus(booking.reference) !== 'Verified'"
                         @click="reviewBooking(booking.id, 'Approved')"
                       >
                         Approve
@@ -756,11 +868,23 @@ async function reviewLicense(action) {
                         color="error"
                         size="small"
                         variant="text"
-                        :disabled="reviewingId !== null || loadingBookings"
+                        :disabled="deleteBusy || reviewingId !== null || loadingBookings"
                         @click="reviewBooking(booking.id, 'Rejected')"
                       >
                         Reject
                       </v-btn>
+                    </div>
+                    <div v-else-if="canDeleteBooking(booking)" class="booking-delete-actions">
+                      <label class="booking-delete-select">
+                        <input type="checkbox" :checked="selectedDeleteIds.includes(booking.id)"
+                          :disabled="deleteBusy || (selectedDeleteIds.length >= 50 && !selectedDeleteIds.includes(booking.id))"
+                          :aria-label="'Select ' + booking.reference + ' for deletion'"
+                          @change="toggleDeleteSelection(booking, $event.target.checked)" />
+                        Select
+                      </label>
+                      <v-btn color="error" variant="text" size="small"
+                        :disabled="deleteBusy || loadingBookings || reviewingId !== null"
+                        @click="removeBookings([booking])">Delete</v-btn>
                     </div>
                     <small v-else>No review action required.</small>
                   </td>
@@ -1102,6 +1226,14 @@ async function reviewLicense(action) {
 
 <style scoped>
 .booking-reference { overflow-wrap: anywhere; }
+.booking-delete-toolbar {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+  gap: 12px; padding: 14px; margin-bottom: 16px;
+  border: 1px solid var(--color-border); border-radius: 12px;
+}
+.booking-delete-actions, .booking-delete-select { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.booking-delete-select { font-size: .85rem; cursor: pointer; }
+.booking-delete-select input { width: 18px; height: 18px; accent-color: var(--color-primary); }
 .vehicle-description {
   max-width: 260px;
   color: var(--color-muted);
