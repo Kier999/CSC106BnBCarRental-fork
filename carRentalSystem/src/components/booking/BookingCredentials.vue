@@ -135,8 +135,38 @@ async function copyCredential(field, value) {
   color: #345322;
 }
 @media (max-width: 520px) {
-  .credential-card { padding: 14px; }
-  .credential-content { flex-basis: 100%; }
-  .credential-copy { width: 100%; }
+  .credential-list { gap: 10px; }
+  .credential-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 10px;
+    padding: 12px;
+  }
+  .credential-content { display: contents; }
+  .credential-label {
+    grid-column: 1;
+    grid-row: 1;
+    margin-bottom: 0;
+  }
+  .credential-value {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .credential-card .credential-copy {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .credential-copy {
+    width: auto;
+    min-width: 84px;
+    min-height: 44px;
+    padding: 7px 12px;
+    font-size: 0.82rem;
+  }
+  .credential-copy-both {
+    justify-self: center;
+    min-width: 144px;
+    padding-inline: 18px;
+  }
 }
 </style>
