@@ -14,6 +14,7 @@ const props = defineProps({
   credentials: { type: Object, default: null },
   submitting: Boolean,
   credentialsSaved: Boolean,
+  automaticCopyStatus: { type: String, default: '' },
   error: { type: String, default: '' },
 })
 
@@ -61,10 +62,10 @@ watch(() => props.credentials, async (credentials) => {
 
     <PriceBreakdown v-if="quote && !credentials" :quote="quote" />
     <template v-if="credentials">
-      <BookingCredentials :reference="credentials.booking_reference" :passcode="credentials.booking_passcode" />
+      <BookingCredentials :reference="credentials.booking_reference" :passcode="credentials.booking_passcode" :automatic-copy-status="automaticCopyStatus" />
       <p v-if="credentialsSaved" class="privacy-note">
         Your codes are automatically saved in this browser tab. If you refresh or go back, open Track booking to recover them.
-        Copy both codes somewhere safe before closing the tab. On a shared device, clear the saved codes in Track booking.
+        Copy both codes somewhere safe before closing the tab. On a shared device, clear the saved codes in Track booking and clear your clipboard.
       </p>
       <p v-else class="privacy-note">Your browser could not save these codes. Copy both somewhere safe before leaving this page.</p>
       <div class="booking-actions flex-wrap">
@@ -82,6 +83,7 @@ watch(() => props.credentials, async (credentials) => {
     <template v-else>
       <p class="privacy-note">After requesting a booking, upload the driver's license document and wait for approval. Then submit the downpayment receipt through Track booking. This is a project preview; do not use real IDs or send money.</p>
       <v-alert v-if="error" type="error" variant="tonal" class="my-4">{{ error }}</v-alert>
+      <p class="mt-3 privacy-note">When your request succeeds, we will try to copy both booking codes to your clipboard. Keep them private.</p>
       <div class="booking-actions">
         <v-btn variant="text" :disabled="submitting" @click="emit('back')">Back</v-btn>
         <v-btn color="primary" :loading="submitting" :disabled="submitting || !quote" @click="emit('submit')">Request booking</v-btn>

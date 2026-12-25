@@ -1,28 +1,41 @@
 <script setup>
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { copyText, formatBookingCredentials } from '../../services/bookingClipboard'
 
 const props = defineProps({
   reference: { type: String, required: true },
   passcode: { type: String, required: true },
+  automaticCopyStatus: { type: String, default: '' },
 })
 
 const copied = ref('')
 const feedback = ref('')
+const manualCopyStarted = ref(false)
+const displayFeedback = computed(() => {
+  if (manualCopyStarted.value) return feedback.value
+  if (props.automaticCopyStatus === 'copied') return 'Both codes automatically copied to your clipboard!'
+  if (props.automaticCopyStatus === 'blocked') return 'Automatic copy was unavailable. Tap COPY BOTH to copy your codes.'
+  if (props.automaticCopyStatus === 'pending') return 'Trying to copy both codes to your clipboard…'
+  return ''
+})
 
 watch(() => [props.reference, props.passcode], () => {
   copied.value = ''
   feedback.value = ''
+  manualCopyStarted.value = false
 })
 
 async function copyCredential(field, value) {
   copied.value = ''
   feedback.value = ''
-  try {
-    await navigator.clipboard.writeText(value)
+  manualCopyStarted.value = true
+  if (await copyText(value)) {
     copied.value = field
-    feedback.value = field === 'reference' ? 'Booking reference copied.' : 'Passcode copied.'
-  } catch {
-    feedback.value = 'Could not copy automatically. Select the code and copy it manually.'
+    feedback.value = field === 'both'
+      ? 'Booking reference and passcode copied.'
+      : field === 'reference' ? 'Booking reference copied.' : 'Passcode copied.'
+  } else {
+    feedback.value = 'Could not copy automatically. Select the codes and copy them manually.'
   }
 }
 </script>
@@ -47,7 +60,10 @@ async function copyCredential(field, value) {
         {{ copied === 'passcode' ? 'COPIED!' : 'COPY' }}
       </button>
     </div>
-    <p class="credential-feedback" role="status">{{ feedback }}</p>
+    <button type="button" class="credential-copy credential-copy-both" aria-label="Copy both booking reference and passcode" @click="copyCredential('both', formatBookingCredentials(reference, passcode))">
+      {{ copied === 'both' ? 'COPIED BOTH!' : 'COPY BOTH' }}
+    </button>
+    <p class="credential-feedback" role="status">{{ displayFeedback }}</p>
   </div>
 </template>
 
@@ -105,6 +121,7 @@ async function copyCredential(field, value) {
   letter-spacing: 0.035em;
   cursor: pointer;
 }
+.credential-copy-both { width: 100%; min-height: 52px; }
 .credential-copy:hover { background: #315b05; }
 .credential-copy:active { transform: translateY(1px); }
 .credential-copy:focus-visible {

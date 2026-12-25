@@ -10,6 +10,7 @@ import BookingRenterStep from '../components/booking/BookingRenterStep.vue'
 import BookingReviewStep from '../components/booking/BookingReviewStep.vue'
 import { findAvailableVehicles, calculateQuote, requestBooking, formatDate } from '../services/rentals'
 import { readSavedBooking, saveBookingCredentials } from '../services/bookingCredentials'
+import { prepareAutomaticBookingCopy } from '../services/bookingClipboard'
 
 const route = useRoute()
 const preferredVehicleId = computed(() =>
@@ -25,6 +26,7 @@ const renter = ref({ name: '', email: '', phone: '' })
 const credentials = ref(null)
 const savedBooking = ref(readSavedBooking())
 const credentialsSaved = ref(false)
+const automaticCopyStatus = ref('')
 const selections = ref([])
 const quote = ref(null)
 const quoting = ref(false)
@@ -148,6 +150,7 @@ async function checkAvailability() {
 
 async function submit() {
   if (submitting.value || credentials.value || !selectedVehicle.value || !quote.value) return
+  const automaticCopy = prepareAutomaticBookingCopy()
   submitting.value = true
   bookingError.value = ''
   try {
@@ -158,7 +161,13 @@ async function submit() {
     credentialsSaved.value = saveBookingCredentials(
       credentials.value.booking_reference, credentials.value.booking_passcode,
     )
+    automaticCopyStatus.value = 'pending'
+    // Clipboard access must not block or change the outcome of a successful booking.
+    void automaticCopy.complete(credentials.value.booking_reference, credentials.value.booking_passcode)
+      .then((copied) => { automaticCopyStatus.value = copied ? 'copied' : 'blocked' })
+      .catch(() => { automaticCopyStatus.value = 'blocked' })
   } catch (error) {
+    automaticCopy.cancel()
     if (error.message?.includes('Rental price changed')) {
       quote.value = null
       quoteError.value = 'The price changed. Calculate the new price and review it before submitting.'
@@ -266,6 +275,7 @@ async function submit() {
             :quote="credentials?.pricing_snapshot ?? quote"
             :credentials="credentials"
             :credentials-saved="credentialsSaved"
+            :automatic-copy-status="automaticCopyStatus"
             :submitting="submitting"
             :error="bookingError"
             @back="activeStep = 4"
