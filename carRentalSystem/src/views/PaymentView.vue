@@ -8,8 +8,9 @@ import {
   getPaymentContext, takePaymentCredentials, canSubmitPayment,
   paymentDeadlineLabel, submitGcashPayment,
 } from '../services/payments'
+import { readSavedBooking, saveBookingCredentials } from '../services/bookingCredentials'
 
-const credentials = takePaymentCredentials()
+const credentials = takePaymentCredentials() ?? readSavedBooking()
 const reference = ref(credentials?.reference ?? '')
 const passcode = ref(credentials?.passcode ?? '')
 const context = ref(null)
@@ -63,6 +64,7 @@ async function loadContext({ clear = true } = {}) {
       contextError.value = 'Booking not found. Check your reference and passcode.'
     } else {
       context.value = result
+      saveBookingCredentials(reference.value, passcode.value)
       if (result.pricing_snapshot) amount.value = String(result.pricing_snapshot.required_downpayment)
     }
   } catch (error) {

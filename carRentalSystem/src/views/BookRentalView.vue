@@ -9,6 +9,7 @@ import { highestDestination } from '../data/itinerary'
 import BookingRenterStep from '../components/booking/BookingRenterStep.vue'
 import BookingReviewStep from '../components/booking/BookingReviewStep.vue'
 import { findAvailableVehicles, calculateQuote, requestBooking, formatDate } from '../services/rentals'
+import { readSavedBooking, saveBookingCredentials } from '../services/bookingCredentials'
 
 const route = useRoute()
 const preferredVehicleId = computed(() =>
@@ -22,6 +23,8 @@ const returnDate = ref('')
 const selectedVehicleId = ref('')
 const renter = ref({ name: '', email: '', phone: '' })
 const credentials = ref(null)
+const savedBooking = ref(readSavedBooking())
+const credentialsSaved = ref(false)
 const selections = ref([])
 const quote = ref(null)
 const quoting = ref(false)
@@ -152,6 +155,9 @@ async function submit() {
       selectedVehicleId.value, pickupDate.value, returnDate.value, renter.value,
       destinationCodes.value, quote.value.rental_total,
     )
+    credentialsSaved.value = saveBookingCredentials(
+      credentials.value.booking_reference, credentials.value.booking_passcode,
+    )
   } catch (error) {
     if (error.message?.includes('Rental price changed')) {
       quote.value = null
@@ -182,6 +188,13 @@ async function submit() {
           <h1>Request a rental</h1>
           <p>Choose dates, a vehicle, and daily destinations. Review your total before sending a request.</p>
         </div>
+
+        <v-alert v-if="savedBooking && !credentials" type="info" variant="tonal" class="mb-4" title="Previous booking saved">
+          Your most recent booking codes are available in this tab.
+          <div class="mt-2">
+            <v-btn color="primary" variant="outlined" :to="{ name: 'track-booking' }">Recover saved booking</v-btn>
+          </div>
+        </v-alert>
 
         <ol class="booking-steps" aria-label="Booking steps">
           <li
@@ -252,6 +265,7 @@ async function submit() {
             :sections="reviewSections"
             :quote="credentials?.pricing_snapshot ?? quote"
             :credentials="credentials"
+            :credentials-saved="credentialsSaved"
             :submitting="submitting"
             :error="bookingError"
             @back="activeStep = 4"

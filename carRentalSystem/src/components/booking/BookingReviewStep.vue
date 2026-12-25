@@ -2,6 +2,7 @@
 import { nextTick, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import PriceBreakdown from './PriceBreakdown.vue'
+import BookingCredentials from './BookingCredentials.vue'
 import { prepareLicenseNavigation } from '../../services/licenses'
 
 const props = defineProps({
@@ -12,6 +13,7 @@ const props = defineProps({
   quote: { type: Object, default: null },
   credentials: { type: Object, default: null },
   submitting: Boolean,
+  credentialsSaved: Boolean,
   error: { type: String, default: '' },
 })
 
@@ -59,11 +61,12 @@ watch(() => props.credentials, async (credentials) => {
 
     <PriceBreakdown v-if="quote && !credentials" :quote="quote" />
     <template v-if="credentials">
-      <dl class="review-details my-5">
-        <div><dt>Booking reference</dt><dd class="credential">{{ credentials.booking_reference }}</dd></div>
-        <div><dt>Passcode</dt><dd class="credential">{{ credentials.booking_passcode }}</dd></div>
-      </dl>
-      <p class="privacy-note">Save both credentials somewhere safe. The passcode is shown only now and is required to track your booking.</p>
+      <BookingCredentials :reference="credentials.booking_reference" :passcode="credentials.booking_passcode" />
+      <p v-if="credentialsSaved" class="privacy-note">
+        Your codes are automatically saved in this browser tab. If you refresh or go back, open Track booking to recover them.
+        Copy both codes somewhere safe before closing the tab. On a shared device, clear the saved codes in Track booking.
+      </p>
+      <p v-else class="privacy-note">Your browser could not save these codes. Copy both somewhere safe before leaving this page.</p>
       <div class="booking-actions flex-wrap">
         <v-btn color="primary" @click="proceedToLicense">Upload driver's license</v-btn>
         <v-btn :to="{ name: 'track-booking' }" color="primary" variant="outlined">Track booking status</v-btn>
@@ -86,7 +89,3 @@ watch(() => props.credentials, async (credentials) => {
     </template>
   </section>
 </template>
-
-<style scoped>
-.credential { overflow-wrap: anywhere; font-family: monospace; user-select: all; }
-</style>

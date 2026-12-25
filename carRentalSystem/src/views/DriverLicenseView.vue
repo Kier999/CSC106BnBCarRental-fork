@@ -5,8 +5,9 @@ import { RouterLink } from 'vue-router'
 import {
   getDriverLicenseContext, takeLicenseCredentials, canSubmitLicense, submitDriverLicense,
 } from '../services/licenses'
+import { readSavedBooking, saveBookingCredentials } from '../services/bookingCredentials'
 
-const credentials = takeLicenseCredentials()
+const credentials = takeLicenseCredentials() ?? readSavedBooking()
 const reference = ref(credentials?.reference ?? '')
 const passcode = ref(credentials?.passcode ?? '')
 const context = ref(null)
@@ -54,6 +55,7 @@ async function loadContext({ clear = true } = {}) {
   error.value = ''
   try {
     context.value = await getDriverLicenseContext(reference.value, passcode.value)
+    if (context.value) saveBookingCredentials(reference.value, passcode.value)
     if (!context.value) error.value = 'Booking not found. Check your reference and passcode.'
   } catch (err) {
     context.value = null

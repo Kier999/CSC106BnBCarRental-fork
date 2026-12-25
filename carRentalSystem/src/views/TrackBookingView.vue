@@ -3,6 +3,8 @@ import BrandLogo from '../components/brand/BrandLogo.vue'
 import { computed, ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import PriceBreakdown from '../components/booking/PriceBreakdown.vue'
+import BookingCredentials from '../components/booking/BookingCredentials.vue'
+import { readSavedBooking, saveBookingCredentials, forgetSavedBooking } from '../services/bookingCredentials'
 import { trackBooking, formatDate, formatRate } from '../services/rentals'
 import { formatBookingTimestamp } from '../data/bookingTime'
 import { canSubmitPayment, getPaymentContext, preparePaymentNavigation } from '../services/payments'
@@ -10,8 +12,11 @@ import { canSubmitLicense, getDriverLicenseContext, prepareLicenseNavigation } f
 
 const router = useRouter()
 
-const reference = ref('')
-const passcode = ref('')
+const savedBooking = ref(readSavedBooking())
+const showSavedCodes = ref(false)
+const storageNotice = ref('')
+const reference = ref(savedBooking.value?.reference ?? '')
+const passcode = ref(savedBooking.value?.passcode ?? '')
 const loading = ref(false)
 const result = ref(null)
 const payment = ref(null)
@@ -88,6 +93,26 @@ function clearResult() {
   error.value = ''
 }
 
+function useSavedCodes() {
+  if (!savedBooking.value) return
+  reference.value = savedBooking.value.reference
+  passcode.value = savedBooking.value.passcode
+  clearResult()
+}
+
+function clearSavedCodes() {
+  if (!forgetSavedBooking()) {
+    storageNotice.value = 'Could not remove saved codes. Close the browser tab to end this session.'
+    return
+  }
+  savedBooking.value = null
+  showSavedCodes.value = false
+  reference.value = ''
+  passcode.value = ''
+  clearResult()
+  storageNotice.value = 'Saved codes cleared from this tab.'
+}
+
 async function findBooking() {
   if (loading.value) return
   clearResult()
@@ -101,6 +126,11 @@ async function findBooking() {
     if (!result.value) {
       error.value = 'Booking not found. Check your reference and passcode.'
       return
+    }
+    if (saveBookingCredentials(reference.value, passcode.value)) {
+      savedBooking.value = readSavedBooking()
+      showSavedCodes.value = false
+      storageNotice.value = ''
     }
     try {
       payment.value = await getPaymentContext(reference.value, passcode.value)
@@ -160,6 +190,18 @@ function formatDeadline(value) {
           <p>Use the booking reference and passcode you received when submitting your request.</p>
         </div>
         <section class="booking-panel">
+          <v-alert v-if="savedBooking" type="success" variant="tonal" class="mb-4" title="Booking codes saved in this tab">
+            Your most recent codes are ready to use. Copy them before closing the tab.
+            <div class="booking-actions">
+              <v-btn color="primary" variant="flat" :disabled="loading" @click="useSavedCodes">Use saved codes</v-btn>
+              <v-btn color="primary" variant="outlined" :disabled="loading" @click="showSavedCodes = !showSavedCodes">
+                {{ showSavedCodes ? 'Hide saved codes' : 'Show saved codes' }}
+              </v-btn>
+              <v-btn variant="text" :disabled="loading" @click="clearSavedCodes">Clear saved codes</v-btn>
+            </div>
+          </v-alert>
+          <BookingCredentials v-if="savedBooking && showSavedCodes" :reference="savedBooking.reference" :passcode="savedBooking.passcode" />
+          <p v-if="storageNotice" class="mb-4 privacy-note" role="status">{{ storageNotice }}</p>
           <form class="booking-form" @submit.prevent="findBooking">
             <v-text-field
               v-model="reference"

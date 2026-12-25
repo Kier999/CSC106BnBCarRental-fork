@@ -1,8 +1,8 @@
 import { requireSupabase } from '../supabase'
 import { getBookingPricing } from './rentals'
 
-// Transfer credentials between routes in memory only. Nothing is stored in the URL
-// or localStorage; a refresh prompts the customer to enter the credentials again.
+// Transfer credentials between routes in memory. The payment view can also recover
+// the latest verified credentials from tab-scoped sessionStorage after a refresh.
 let pendingPaymentCredentials = null
 
 export function preparePaymentNavigation(reference, passcode) {
