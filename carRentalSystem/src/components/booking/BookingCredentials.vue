@@ -110,10 +110,10 @@ async function copyCredential(field, value) {
   min-width: 112px;
   min-height: 48px;
   padding: 10px 20px;
-  border: 2px solid #709b25;
+  border: 2px solid var(--color-primary);
   border-radius: 999px;
-  background: linear-gradient(180deg, #4f7f0d, #3a6508);
-  box-shadow: inset 0 2px 0 #91bf48, 0 2px 0 #2f5505;
+  background: linear-gradient(180deg, var(--color-primary), #99111b);
+  box-shadow: inset 0 2px 0 #df5962, 0 2px 0 #7d0e15;
   color: #fff;
   font: inherit;
   font-size: 1.05rem;
@@ -122,10 +122,10 @@ async function copyCredential(field, value) {
   cursor: pointer;
 }
 .credential-copy-both { width: 100%; min-height: 52px; }
-.credential-copy:hover { background: #315b05; }
+.credential-copy:hover { background: #95111a; }
 .credential-copy:active { transform: translateY(1px); }
 .credential-copy:focus-visible {
-  outline: 3px solid #274706;
+  outline: 3px solid var(--color-primary);
   outline-offset: 3px;
 }
 .credential-feedback {
